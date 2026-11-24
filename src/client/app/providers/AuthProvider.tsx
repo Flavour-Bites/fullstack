@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, useMemo, useCallback, ReactNode } from 'react';
 import { User } from '@shared/types';
 import { http } from '@client/lib/http';
-import { clearToken } from '@client/lib/tokenStorage';
 import type { ApiResponse } from '@/shared/api';
 
 interface AuthContextValue {
@@ -19,8 +18,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    // Clear any legacy localStorage token to enforce cookie-only authentication
-    clearToken();
+    try {
+      localStorage.removeItem('flavourbites_token');
+    } catch {
+      // Storage may be unavailable.
+    }
 
     http.get<ApiResponse<{ user: User }>>('/api/auth/me')
       .then(({ data }) => {
@@ -56,7 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Ignore network errors during logout
     }
     localStorage.removeItem('flavourbites_user');
-    clearToken();
     setCurrentUser(null);
   }, []);
 

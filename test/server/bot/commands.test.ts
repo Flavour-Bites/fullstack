@@ -158,7 +158,9 @@ describe('bot commands', () => {
 
       expect(ctx.reply).toHaveBeenCalled();
       const [msg, options] = ctx.reply.mock.calls[0];
-      expect(msg).toContain('<b>Deposit Required (50%):</b> 3,000 ETB');
+      expect(msg).toContain('<b>Deposit Required (40%):</b> 2,400 ETB');
+      expect(msg).toContain('Telebirr: <code>0952047442</code>');
+      expect(msg).toContain('CBE: <code>1000624893751</code>');
       expect(msg).toContain('Handmade chocolate roses included.');
       expect(options.reply_markup.inline_keyboard[0][0].callback_data).toBe('confirm:FB-888');
       expect(options.reply_markup.inline_keyboard[1][0].callback_data).toBe('revise:FB-888');

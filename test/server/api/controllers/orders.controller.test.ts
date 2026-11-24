@@ -13,7 +13,6 @@ vi.mock('@server/modules/orders/orders.service.js', () => ({
     acceptPrice: vi.fn(),
     softDelete: vi.fn(),
     getTimeline: vi.fn(),
-    updateAll: vi.fn(),
   },
 }));
 

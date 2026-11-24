@@ -20,7 +20,7 @@ vi.mock('@server/platform/config/prisma.js', () => ({
   getPrisma: vi.fn(() => mockPrisma),
 }));
 
-import { notifyStaffNewOrder, notifyCustomerStatusChange, notifyStaffPriceConfirmed } from '@server/platform/integrations/telegram/telegramNotifications.js';
+import { notifyStaffNewOrder, notifyCustomerStatusChange, notifyStaffPriceConfirmed, getStaffChatIds } from '@server/platform/integrations/telegram/telegramNotifications.js';
 import { sendMessage } from '@server/platform/integrations/telegram/telegramClient.js';
 
 describe('notifyStaffNewOrder', () => {
@@ -243,5 +243,28 @@ describe('notifyStaffPriceConfirmed', () => {
     expect(text).toContain('Happy Client');
     expect(text).toContain('25,000 ETB');
     expect(buttons[0][0].callback_data).toContain('InProgress');
+  });
+});
+
+describe('getStaffChatIds', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('returns database staff ids', async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      { telegramId: 'staff_1' },
+      { telegramId: 'staff_2' },
+    ]);
+
+    const ids = await getStaffChatIds();
+    expect(ids).toContain('staff_1');
+    expect(ids).toContain('staff_2');
+  });
+
+  it('deduplicates ids and handles empty database response', async () => {
+    mockPrisma.user.findMany.mockResolvedValue([]);
+    const ids = await getStaffChatIds();
+    expect(Array.isArray(ids)).toBe(true);
   });
 });

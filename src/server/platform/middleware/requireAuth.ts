@@ -11,7 +11,7 @@ declare global {
 }
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
-  const token = getTokenFromRequest({ cookies: req.cookies as Record<string, string>, headers: req.headers });
+  const token = getTokenFromRequest({ cookies: req.cookies as Record<string, string> });
   if (!token) {
     throw new AuthenticationError('Please sign in.');
   }

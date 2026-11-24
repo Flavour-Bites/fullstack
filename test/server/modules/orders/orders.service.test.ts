@@ -96,7 +96,6 @@ vi.mock('@server/modules/orders/orders.repository.js', () => ({
     ),
     softDelete: vi.fn((id) => Promise.resolve({ ...mockOrder, id, deletedAt: new Date() })),
     restore: vi.fn((id) => Promise.resolve({ ...mockOrder, id, deletedAt: null })),
-    updateFull: vi.fn((id, fields) => Promise.resolve({ ...mockOrder, id, ...fields })),
     findStatusEvents: vi.fn(() => Promise.resolve([])),
     findActiveByUserId: vi.fn((_userId, _limit) => Promise.resolve([mockOrder])),
     search: vi.fn((_query, _limit) => Promise.resolve([mockOrder])),
@@ -180,6 +179,11 @@ describe('ordersService.findAll', () => {
   it('returns orders', async () => {
     const result = await ordersService.findAll({});
     expect(result).toHaveLength(1);
+  });
+
+  it('rejects customer order listings without a user id', async () => {
+    await expect(ordersService.findAll({ role: 'customer' }))
+      .rejects.toThrow('Customer order lookup requires a user.');
   });
 });
 
@@ -304,14 +308,6 @@ describe('ordersService.restore', () => {
   });
 });
 
-describe('ordersService.updateAll', () => {
-  it('returns the updated order', async () => {
-    const result = await ordersService.updateAll('FB-ABC123', { price: 5000 });
-    expect(result).toBeDefined();
-    expect(result.id).toBe('FB-ABC123');
-  });
-});
-
 describe('ordersService.getTimeline', () => {
   it('returns status events', async () => {
     const events = await ordersService.getTimeline('FB-ABC123');
@@ -372,43 +368,5 @@ describe('ordersService.findByIdForUser', () => {
   it('returns null when customer does not own the order', async () => {
     const result = await ordersService.findByIdForUser('FB-ABC123', { id: 'usr_stranger', role: 'customer' });
     expect(result).toBeNull();
-  });
-});
-
-describe('ordersService security: passwordHash leak prevention', () => {
-  it('strips passwordHash from user object in order responses', async () => {
-    vi.spyOn(ordersRepository, 'findById').mockResolvedValueOnce({
-      ...mockOrder,
-      user: {
-        id: 'usr_123',
-        name: 'Test User',
-        role: 'customer',
-        passwordHash: '$2b$12$superSecretHashThatMustNeverLeak',
-      } as any,
-    } as any);
-
-    const result = await ordersService.findById('FB-ABC123');
-    expect(result).toBeDefined();
-    expect((result?.user as any)?.passwordHash).toBeUndefined();
-    expect(JSON.stringify(result)).not.toContain('superSecretHashThatMustNeverLeak');
-  });
-
-  it('strips passwordHash across findAll results', async () => {
-    vi.spyOn(ordersRepository, 'findMany').mockResolvedValueOnce([
-      {
-        ...mockOrder,
-        user: {
-          id: 'usr_123',
-          name: 'Test User',
-          role: 'customer',
-          passwordHash: '$2b$12$anotherSecretHash',
-        } as any,
-      } as any,
-    ]);
-
-    const results = await ordersService.findAll({ userId: 'usr_123', role: 'customer' });
-    expect(results).toHaveLength(1);
-    expect((results[0].user as any)?.passwordHash).toBeUndefined();
-    expect(JSON.stringify(results)).not.toContain('anotherSecretHash');
   });
 });

@@ -15,7 +15,7 @@ export const STATUS_LABEL: Record<string, string> = {
   Priced: 'Price Ready',
   Confirmed: 'Order Confirmed',
   InProgress: 'Being Baked',
-  Ready: 'Ready for Pickup / Delivery',
+  Ready: 'Ready for Pickup',
   Completed: 'Order Completed',
   Cancelled: 'Cancelled',
 };
