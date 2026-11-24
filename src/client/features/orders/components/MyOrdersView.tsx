@@ -54,7 +54,7 @@ export default function MyOrdersView({ currentUser }: MyOrdersViewProps) {
     const numTiers = Number(item.tierCount) || 1;
     const price = item.finalPrice ?? item.price ?? 0;
     const amountEtb = price ? `${price.toLocaleString()} ETB` : 'Pending Price';
-    const depositRequired = price ? Math.round(price * 0.5) : 0;
+    const depositRequired = price ? Math.round(price * 0.4) : 0;
     
     const stepMap: Record<string, number> = {
       Received: 1,
@@ -265,10 +265,15 @@ export default function MyOrdersView({ currentUser }: MyOrdersViewProps) {
                           Yodit has quoted <span className="font-bold text-lux-gold">{selectedOrder.amount}</span> for your celebration cake.
                           {selectedOrder.depositRequired ? (
                             <span className="block text-[11px] text-stone-600 dark:text-stone-300 font-mono mt-0.5">
-                              50% Deposit to Confirm: <b>{selectedOrder.depositRequired.toLocaleString()} ETB</b> (Remaining paid at pickup)
+                              40% Deposit to Confirm: <b>{selectedOrder.depositRequired.toLocaleString()} ETB</b> (Remaining paid at pickup)
                             </span>
                           ) : null}
                         </p>
+                        <div className="mt-2 text-[11px] text-stone-600 dark:text-stone-300 font-mono bg-stone-100 dark:bg-stone-900/60 p-2.5 rounded-sm border border-stone-200 dark:border-stone-800 space-y-1">
+                          <div className="font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider text-[10px]">Payment Methods (40% Deposit):</div>
+                          <div>• Telebirr: <span className="font-bold text-lux-gold select-all">0952047442</span> (Flavour Bites / Yodit Ashenafi)</div>
+                          <div>• CBE: <span className="font-bold text-lux-gold select-all">1000624893751</span> (Yodit Ashenafi)</div>
+                        </div>
                         {selectedOrder.bakerNote && (
                           <p className="text-[11px] text-stone-600 dark:text-stone-300 italic mt-1 font-serif">
                             Note from Yodit: &ldquo;{selectedOrder.bakerNote}&rdquo;

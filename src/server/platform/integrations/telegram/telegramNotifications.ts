@@ -1,14 +1,22 @@
 import { sendMessage, type InlineKeyboard } from '@server/platform/integrations/telegram/telegramClient.js';
 import { getPrisma } from '@server/platform/config/prisma.js';
+import { env } from '@server/platform/config/env.js';
 import type { CustomCakeRequest, User } from '@prisma/client';
 import { escapeHtml, formatDate } from '../../../bot/botHelpers';
 
 import { STATUS_EMOJI, STATUS_LABEL } from '../../../../shared/constants/orderStatus';
 import { BUSINESS_INFO } from '../../../../shared/constants/business';
+import { calculateDeposit } from '../../../../shared/constants/payment';
 
 const etb = (n: number) => `${n.toLocaleString()} ETB`;
 
 export async function getStaffChatIds(): Promise<string[]> {
+  const ids = new Set<string>();
+
+  if (env.TELEGRAM_STAFF_CHAT_ID && env.TELEGRAM_STAFF_CHAT_ID.trim()) {
+    ids.add(env.TELEGRAM_STAFF_CHAT_ID.trim());
+  }
+
   try {
     const prisma = getPrisma();
     const staff = await prisma.user.findMany({
@@ -20,10 +28,16 @@ export async function getStaffChatIds(): Promise<string[]> {
       },
       select: { telegramId: true },
     });
-    return staff.map((u) => u.telegramId);
-  } catch {
-    return [];
+    for (const u of staff) {
+      if (u.telegramId?.trim()) {
+        ids.add(u.telegramId.trim());
+      }
+    }
+  } catch (err) {
+    console.warn('[TelegramNotifications] Failed to query staff users from DB:', err);
   }
+
+  return Array.from(ids);
 }
 
 function getOrderPrice(order: { price?: number | null; finalPrice?: number | null }) {
@@ -94,17 +108,21 @@ export async function notifyCustomerStatusChange(orderId: string): Promise<void>
 
     case 'Priced': {
       const price = getOrderPrice(order);
-      const deposit = Math.round((price || 0) * 0.5);
+      const deposit = calculateDeposit(price);
       message = [
         `${emoji} <b>Your price quote is ready!</b>`,
         '',
         `Hi ${escapeHtml(order.contactName)}! Yodit has quoted a price for your custom <b>${escapeHtml(order.eventType)}</b> cake:`,
         '',
         `💰 <b>Total Price:</b> ${etb(price)}`,
-        `💵 <b>50% Deposit to Confirm:</b> ${etb(deposit)}`,
+        `💵 <b>40% Deposit to Confirm:</b> ${etb(deposit)}`,
         order.bakerNote ? `\n📝 <i>Note from Yodit: ${escapeHtml(order.bakerNote)}</i>` : '',
         '',
-        `Please accept the quote or request a revision below. Your date (${formatDate(order.eventDate)}) is held for 48 hours.`,
+        `💳 <b>Payment Methods (40% Deposit):</b>`,
+        `• <b>Telebirr:</b> <code>0952047442</code> (Flavour Bites / Yodit Ashenafi)`,
+        `• <b>CBE:</b> <code>1000624893751</code> (Yodit Ashenafi)`,
+        '',
+        `Please accept the quote below to confirm. Your date (${formatDate(order.eventDate)}) is held for 48 hours.`,
       ]
         .filter(Boolean)
         .join('\n');
@@ -218,7 +236,7 @@ export async function notifyStaffRevisionRequested(
 }
 
 export async function notifyStaffPriceConfirmed(
-  order: CustomCakeRequest & { user?: User | null },
+  order: CustomCakeRequest & { user?: Partial<User> | null },
 ): Promise<void> {
   const text = [
     `✅ <b>Price Confirmed!</b>`,

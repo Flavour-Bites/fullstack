@@ -4,6 +4,7 @@ import { usersService } from '../../modules/users/users.service';
 import { STATUS_EMOJI } from '../../../shared/constants/orderStatus';
 import { BUSINESS_INFO } from '../../../shared/constants/business';
 import { getWebsiteHtmlLink, resolveTelegramUser, escapeHtml, formatDate, formatCurrency } from '../botHelpers';
+import { calculateDeposit } from '../../../shared/constants/payment';
 
 export async function handleStartCommand(ctx: CommandContext<Context>): Promise<void> {
   const telegramId = String(ctx.from?.id);
@@ -54,9 +55,12 @@ export async function handleStartCommand(ctx: CommandContext<Context>): Promise<
 
     if (order.status === 'Priced') {
       const priceQuote = formatCurrency(effectivePrice);
-      const depositRequired = Math.round((effectivePrice || 0) * 0.5);
+      const depositRequired = calculateDeposit(effectivePrice || 0);
 
-      msg += `💵 <b>Deposit Required (50%):</b> ${formatCurrency(depositRequired)}\n`;
+      msg += `💵 <b>Deposit Required (40%):</b> ${formatCurrency(depositRequired)}\n`;
+      msg += `💳 <b>Payment Methods (40% Deposit):</b>\n` +
+        `  • Telebirr: <code>0952047442</code> (Flavour Bites / Yodit Ashenafi)\n` +
+        `  • CBE: <code>1000624893751</code> (Yodit Ashenafi)\n`;
       if (order.bakerNote) {
         msg += `📝 <b>Note from Yodit:</b> <i>${escapeHtml(order.bakerNote)}</i>\n`;
       }

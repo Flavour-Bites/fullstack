@@ -46,7 +46,7 @@ async function getPolicy(): Promise<{
     return {
       isEnabled: true,
       timezone: 'Africa/Addis_Ababa',
-      minimumLeadTimeHours: 24,
+      minimumLeadTimeHours: 48,
       mondayEnabled: false,
       tuesdayEnabled: false,
       wednesdayEnabled: false,
@@ -256,7 +256,7 @@ export const businessAvailabilityService = {
       const dayName = dayNames[dayOfWeek];
       return { 
         valid: false, 
-        error: `Orders for ${dayName} are not currently accepted. Please choose an available day.`, 
+        error: `Custom cake orders are fulfilled for weekend pickup (Saturday and Sunday). Orders for ${dayName} are not currently accepted. Please choose an upcoming Saturday or Sunday.`, 
         errorCode: 'DAY_NOT_AVAILABLE',
         normalizedDate,
       };

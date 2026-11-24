@@ -1,5 +1,4 @@
 import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig, type AxiosResponse } from 'axios';
-import { clearToken } from './tokenStorage';
 import { env } from '../platform/config/env';
 import { ApiError, type ApiResponse } from '../../shared/api/types';
 
@@ -61,9 +60,6 @@ http.interceptors.response.use(
   },
   (error: AxiosError<ApiResponse<never>>) => {
     const status = error.response?.status;
-    if (status === 401) {
-      clearToken();
-    }
     if (error.response?.data) {
       return Promise.reject(ApiError.fromResponse(error.response.data));
     }

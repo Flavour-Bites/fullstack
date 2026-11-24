@@ -93,8 +93,8 @@ describe('contactService.submitContact', () => {
       message: 'Test',
     });
 
-    // delivered is based on staffIds.length, not send success
-    expect(result.delivered).toBe(true);
+    // delivered is based on actual successful delivery
+    expect(result.delivered).toBe(false);
     expect(mockSendMessage).toHaveBeenCalledTimes(2);
   });
 

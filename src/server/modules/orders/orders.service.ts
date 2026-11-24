@@ -32,20 +32,6 @@ function parseDateCommercials(data: Record<string, unknown>): Record<string, Dat
   return result;
 }
 
-export function sanitizeOrder<T>(order: T): T {
-  if (!order || typeof order !== 'object') return order;
-  const clone = { ...(order as any) };
-  if (clone.user && typeof clone.user === 'object') {
-    const { passwordHash: _discard, ...safeUser } = clone.user;
-    clone.user = safeUser;
-  }
-  return clone;
-}
-
-export function sanitizeOrders<T>(orders: T[]): T[] {
-  return orders.map(sanitizeOrder);
-}
-
 export const ordersService = {
   async create(data: {
     contactName: string;
@@ -96,21 +82,27 @@ export const ordersService = {
       console.error('[Notify] Staff order notice failed:', err.message),
     );
 
-    return sanitizeOrder(order);
+    return order;
   },
 
-  async findAll(params: { includeDeleted?: boolean; userId?: string; role?: string }) {
-    const orders = await ordersRepository.findMany(
+  async findAll(params: {
+    includeDeleted?: boolean;
+    userId?: string;
+    role?: 'customer' | 'staff' | 'admin';
+  }) {
+    if (params.role === 'customer' && !params.userId) {
+      throw new AuthorizationError('Customer order lookup requires a user.');
+    }
+
+    return ordersRepository.findMany(
       params.includeDeleted || false,
       params.userId,
       params.role,
     );
-    return sanitizeOrders(orders);
   },
 
   async findById(id: string) {
-    const order = await ordersRepository.findById(id);
-    return order ? sanitizeOrder(order) : null;
+    return ordersRepository.findById(id);
   },
 
   async update(orderId: string, input: OrderUpdateInput, actor: OrderActor) {
@@ -155,7 +147,7 @@ export const ordersService = {
       });
     }
 
-    return sanitizeOrder(updated);
+    return updated;
   },
 
   async updateCommercials(
@@ -232,7 +224,7 @@ export const ordersService = {
       console.error('[Notify] Staff price-confirmed notice failed:', err.message),
     );
 
-    return sanitizeOrder(updated);
+    return updated;
   },
 
   async findActiveByUserId(userId: string, limit = 5) {
@@ -254,21 +246,16 @@ export const ordersService = {
     const order = await ordersRepository.findById(orderId);
     if (!order || order.deletedAt) return null;
     if (actor.role === 'staff' || actor.role === 'admin') {
-      return sanitizeOrder(order);
+      return order;
     }
     if (order.userId === actor.id) {
-      return sanitizeOrder(order);
+      return order;
     }
     return null;
   },
 
   async softDelete(orderId: string) {
     return ordersRepository.softDelete(orderId);
-  },
-
-  async updateAll(orderId: string, fields: Record<string, unknown>) {
-    const updated = await ordersRepository.updateFull(orderId, fields);
-    return sanitizeOrder(updated);
   },
 
   async restore(orderId: string) {

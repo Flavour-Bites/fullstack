@@ -25,7 +25,7 @@ describe('businessAvailabilityService', () => {
       const policy = await businessAvailabilityService.getPolicy();
       expect(policy.isEnabled).toBe(true);
       expect(policy.timezone).toBe('Africa/Addis_Ababa');
-      expect(policy.minimumLeadTimeHours).toBe(24);
+      expect(policy.minimumLeadTimeHours).toBe(48);
       expect(policy.saturdayEnabled).toBe(true);
       expect(policy.sundayEnabled).toBe(true);
       expect(policy.mondayEnabled).toBe(false);

@@ -8,6 +8,7 @@ import React from 'react';
 // with a clear message via validateEnv(); tests get a hermetic placeholder so
 // CI (no .env) is deterministic on any runner.
 process.env.TELEGRAM_BOT_TOKEN ??= 'ci-test-bot-token';
+delete process.env.TELEGRAM_STAFF_CHAT_ID;
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<any>();

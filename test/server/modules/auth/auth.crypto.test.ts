@@ -179,25 +179,16 @@ describe('verifyOidcIdToken', () => {
 
 describe('getTokenFromRequest', () => {
   it('extracts token from cookies', () => {
-    const req = { cookies: { auth_token: 'cookie-token-val' }, headers: {} };
+    const req = { cookies: { auth_token: 'cookie-token-val' } };
     expect(getTokenFromRequest(req)).toBe('cookie-token-val');
   });
 
-  it('extracts token from Authorization header', () => {
+  it('returns null when no cookie token is present', () => {
+    expect(getTokenFromRequest({ cookies: {} })).toBeNull();
+  });
+
+  it('does not accept Authorization bearer tokens', () => {
     const req = { cookies: {}, headers: { authorization: 'Bearer header-token' } };
-    expect(getTokenFromRequest(req)).toBe('header-token');
-  });
-
-  it('prefers cookie over header', () => {
-    const req = {
-      cookies: { auth_token: 'cookie-token' },
-      headers: { authorization: 'Bearer header-token' },
-    };
-    expect(getTokenFromRequest(req)).toBe('cookie-token');
-  });
-
-  it('returns null when no token found', () => {
-    const req = { cookies: {}, headers: {} };
     expect(getTokenFromRequest(req)).toBeNull();
   });
 });

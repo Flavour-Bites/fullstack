@@ -2,7 +2,7 @@ import { getPrisma } from '../../platform/config/prisma';
 import { makeId } from '../../../shared/utils/ids';
 import type { OrderStatus } from '@prisma/client';
 import type { OrderActor } from './orders.types';
-import { NotFoundError } from '../../platform/errors/index';
+import { ConflictError, NotFoundError } from '../../platform/errors/index';
 
 export const SAFE_ORDER_USER_SELECT = {
   id: true,
@@ -126,7 +126,7 @@ export const ordersRepository = {
   async findMany(
     includeDeleted = false,
     userId?: string,
-    role?: string,
+    role?: 'customer' | 'staff' | 'admin',
   ) {
     const prisma = getPrisma();
     const baseWhere = {
@@ -158,17 +158,30 @@ export const ordersRepository = {
       }
 
       if (current.status === toStatus) {
-        return tx.customCakeRequest.findUnique({
+        const unchanged = await tx.customCakeRequest.findUnique({
           where: { id: orderId },
           include: ORDER_SAFE_INCLUDE,
         });
+
+        if (!unchanged) {
+          throw new NotFoundError('Order not found.');
+        }
+
+        return unchanged;
       }
 
-      const updated = await tx.customCakeRequest.update({
-        where: { id: orderId },
+      const result = await tx.customCakeRequest.updateMany({
+        where: {
+          id: orderId,
+          status: current.status,
+          deletedAt: null,
+        },
         data: { status: toStatus },
-        include: ORDER_SAFE_INCLUDE,
       });
+
+      if (result.count === 0) {
+        throw new ConflictError('Order status changed. Please refresh and try again.');
+      }
 
       await tx.orderStatusEvent.create({
         data: {
@@ -181,6 +194,15 @@ export const ordersRepository = {
           note: actor.note ?? null,
         },
       });
+
+      const updated = await tx.customCakeRequest.findUnique({
+        where: { id: orderId },
+        include: ORDER_SAFE_INCLUDE,
+      });
+
+      if (!updated) {
+        throw new NotFoundError('Order not found.');
+      }
 
       return updated;
     });
@@ -202,14 +224,26 @@ export const ordersRepository = {
         throw new NotFoundError('Order not found.');
       }
 
-      await tx.customCakeRequest.update({
-        where: { id: orderId },
+      if (current.status !== 'Priced') {
+        throw new ConflictError(`Order is currently in "${current.status}" status and cannot be confirmed.`);
+      }
+
+      const result = await tx.customCakeRequest.updateMany({
+        where: {
+          id: orderId,
+          status: 'Priced',
+          deletedAt: null,
+        },
         data: {
           finalPrice: commercials.finalPrice,
           priceConfirmedAt: commercials.priceConfirmedAt,
           status: 'Confirmed',
         },
       });
+
+      if (result.count === 0) {
+        throw new ConflictError('Order status changed. Please refresh and try again.');
+      }
 
       await tx.orderStatusEvent.create({
         data: {
@@ -283,18 +317,6 @@ export const ordersRepository = {
         ...(data.specialInstructions !== undefined ? { specialInstructions: String(data.specialInstructions) } : {}),
         ...(data.bakerNote !== undefined ? { bakerNote: String(data.bakerNote) } : {}),
       },
-    });
-  },
-
-  async updateFull(orderId: string, fields: Record<string, unknown>) {
-    const prisma = getPrisma();
-    return prisma.$transaction(async (tx) => {
-      const current = await tx.customCakeRequest.findUnique({
-        where: { id: orderId },
-        select: { id: true, deletedAt: true },
-      });
-      if (!current || current.deletedAt) throw new NotFoundError('Order not found.');
-      return tx.customCakeRequest.update({ where: { id: orderId }, data: fields });
     });
   },
 
