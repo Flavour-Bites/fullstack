@@ -5,10 +5,14 @@ import { asyncHandler } from '../../platform/middleware/asyncHandler';
 export const ordersController = {
   findAll: asyncHandler(async (req: Request, res: Response) => {
     const includeDeleted = req.query.includeDeleted === 'true' && req.user!.role !== 'customer';
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    const offset = req.query.offset ? Number(req.query.offset) : undefined;
     const requests = await ordersService.findAll({
       includeDeleted,
       userId: req.user!.userId,
       role: req.user!.role,
+      limit: Number.isFinite(limit) ? limit : undefined,
+      offset: Number.isFinite(offset) ? offset : undefined,
     });
     res.json({ success: true, requests });
   }),
@@ -52,7 +56,7 @@ export const ordersController = {
   }),
 
   restore: asyncHandler(async (req: Request, res: Response) => {
-    const order = await ordersService.findById(req.params.id);
+    const order = await ordersService.findById(req.params.id, { includeDeleted: true });
     if (!order) {
       res.status(404).json({ success: false, error: 'Order not found.' });
       return;
