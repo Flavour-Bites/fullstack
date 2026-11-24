@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useToast } from '@client/components/Toast';
 import { http } from '@client/lib/http';
+import { fetchAllOrders } from '@client/features/orders/api/orders.api';
 import type { ApiResponse } from '@/shared/api';
 import type { CakeRequest } from '../types';
 import { orderPrice } from '../types';
@@ -15,11 +16,9 @@ export function useOrders(onMutation?: () => void) {
   const fetchRequests = useCallback(async (silent = false) => {
     if (!silent) setRefreshing(true);
     try {
-      const { data } = await http.get<ApiResponse<{ requests: CakeRequest[] }>>('/api/requests');
-      if (data.success) {
-        setRequests(data.requests || []);
-        if (!silent) showToast('Orders Refreshed', `Loaded ${data.requests?.length || 0} orders.`, 'info');
-      } else throw new Error(data.error);
+      const orders = await fetchAllOrders<CakeRequest>();
+      setRequests(orders);
+      if (!silent) showToast('Orders Refreshed', `Loaded ${orders.length} orders.`, 'info');
     } catch (err: any) {
       showToast('Sync Failed', err.message, 'error');
     } finally {

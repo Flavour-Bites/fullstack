@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@client/lib/http';
+import { fetchAllOrders } from '@client/features/orders/api/orders.api';
 import { queryKeys } from '@client/lib/queryKeys';
 import { useOptionalToast } from '@client/components/Toast';
 import type { ApiResponse } from '@/shared/api';

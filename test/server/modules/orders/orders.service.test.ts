@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { ordersService } from '@server/modules/orders/orders.service.js';
-import { ordersRepository } from '@server/modules/orders/orders.repository.js';
+import { ordersRepository } from '@server/modules/orders/repositories/orders.repository.js';
+import { orderStatusEventsRepository } from '@server/modules/orders/repositories/order-status-events.repository.js';
 
 const mockOrder = {
   id: 'FB-ABC123',
@@ -9,9 +10,7 @@ const mockOrder = {
   contactPhone: '+251911111111',
   eventType: 'Birthday',
   guestCount: 30,
-  deliveryOption: 'pickup',
-  deliveryAddress: null,
-  deliveryDate: '2026-07-15',
+  eventDate: '2026-07-15',
   designStyle: 'Simple',
   flavor: 'Vanilla',
   tierCount: 2,
@@ -21,13 +20,13 @@ const mockOrder = {
   referenceImageFormat: null,
   referenceImageBytes: null,
   requestDate: 'June 23, 2026',
-  status: 'Received',
-  price: null,
-  finalPrice: null,
-  depositAmount: null,
+  status: 'Received' as const,
+  price: null as number | null,
+  finalPrice: null as number | null,
+  depositAmount: null as number | null,
   remainingBalance: 0,
   paymentStatus: 'unpaid',
-  deletedAt: null,
+  deletedAt: null as Date | null,
   createdAt: new Date(),
   bakerNote: null,
   depositPaidAt: null,
@@ -38,30 +37,31 @@ const mockOrder = {
 const mockPricedOrder = {
   ...mockOrder,
   id: 'FB-PRICED',
-  status: 'Priced',
+  status: 'Priced' as const,
   price: 5000,
 };
 
 const mockPricedNoPriceOrder = {
   ...mockOrder,
   id: 'FB-PRICED-NO-PRICE',
-  status: 'Priced',
+  status: 'Priced' as const,
   price: null,
 };
 
 const mockCompletedOrder = {
   ...mockOrder,
   id: 'FB-COMPLETED',
-  status: 'Completed',
+  status: 'Completed' as const,
 };
 
 const mockCancelledOrder = {
   ...mockOrder,
   id: 'FB-CANCELLED',
-  status: 'Cancelled',
+  status: 'Cancelled' as const,
 };
 
-const mockOrdersById: Record<string, typeof mockOrder> = {
+const mockOrdersById: Record<string, any> = {
+  'FB-ABC123': mockOrder,
   'FB-PRICED': mockPricedOrder,
   'FB-PRICED-NO-PRICE': mockPricedNoPriceOrder,
   'FB-COMPLETED': mockCompletedOrder,
@@ -72,52 +72,45 @@ function getMockOrder(id: string) {
   return mockOrdersById[id] ?? mockOrder;
 }
 
-vi.mock('@server/modules/orders/orders.repository.js', () => ({
+vi.mock('@server/modules/orders/repositories/orders.repository.js', () => ({
   ordersRepository: {
-    create: vi.fn((data) => Promise.resolve({ ...mockOrder, id: data.id })),
-    findById: vi.fn((id) => {
+    create: vi.fn((_db, data) => Promise.resolve({ ...mockOrder, id: data.id })),
+    findById: vi.fn((_db, id, options) => {
       if (id === 'FB-ABC123') return Promise.resolve(mockOrder);
       if (id === 'FB-PRICED') return Promise.resolve(mockPricedOrder);
       if (id === 'FB-PRICED-NO-PRICE') return Promise.resolve(mockPricedNoPriceOrder);
       if (id === 'FB-COMPLETED') return Promise.resolve(mockCompletedOrder);
       if (id === 'FB-CANCELLED') return Promise.resolve(mockCancelledOrder);
-      if (id === 'FB-DELETED') return Promise.resolve({ ...mockOrder, id: 'FB-DELETED', deletedAt: new Date() });
+      if (id === 'FB-DELETED') {
+        return options?.includeDeleted
+          ? Promise.resolve({ ...mockOrder, id: 'FB-DELETED', deletedAt: new Date() })
+          : Promise.resolve(null);
+      }
       return Promise.resolve(null);
     }),
     findMany: vi.fn(() => Promise.resolve([mockOrder])),
-    updateStatus: vi.fn((id, status) =>
-      Promise.resolve({ ...getMockOrder(id), id, status }),
-    ),
-    updateCommercials: vi.fn((id, data) =>
+    update: vi.fn((_db, id, data) =>
       Promise.resolve({ ...getMockOrder(id), id, ...data }),
     ),
-    acceptPrice: vi.fn((id, commercials, _actor) =>
-      Promise.resolve({ ...getMockOrder(id), id, status: 'Confirmed', ...commercials }),
-    ),
-    softDelete: vi.fn((id) => Promise.resolve({ ...mockOrder, id, deletedAt: new Date() })),
-    restore: vi.fn((id) => Promise.resolve({ ...mockOrder, id, deletedAt: null })),
-    findStatusEvents: vi.fn(() => Promise.resolve([])),
-    findActiveByUserId: vi.fn((_userId, _limit) => Promise.resolve([mockOrder])),
-    search: vi.fn((_query, _limit) => Promise.resolve([mockOrder])),
+    compareAndSwapStatus: vi.fn(() => Promise.resolve({ count: 1 })),
+    softDelete: vi.fn((_db, id) => Promise.resolve({ ...mockOrder, id, deletedAt: new Date() })),
+    restore: vi.fn((_db, id) => Promise.resolve({ ...mockOrder, id, deletedAt: null })),
+    findActiveByUserId: vi.fn(() => Promise.resolve([mockOrder])),
+    search: vi.fn(() => Promise.resolve([mockOrder])),
+  },
+}));
+
+vi.mock('@server/modules/orders/repositories/order-status-events.repository.js', () => ({
+  orderStatusEventsRepository: {
+    create: vi.fn(() => Promise.resolve({ id: 'ose_1' })),
+    findByOrderId: vi.fn(() => Promise.resolve([])),
   },
 }));
 
 vi.mock('@shared/utils/ids.js', () => ({
+  makeId: vi.fn(() => 'ose_1'),
   makeOrderId: vi.fn(() => 'FB-TEST001'),
 }));
-
-vi.mock('@server/modules/orders/orders.workflow.js', async () => {
-  const actual = await vi.importActual<typeof import('@server/modules/orders/orders.workflow.js')>('@server/modules/orders/orders.workflow.js');
-  return {
-    isValidTransition: actual.isValidTransition,
-    normalizeMoney: vi.fn((val: unknown) => {
-      if (val === undefined || val === null || val === '') return null;
-      const parsed = Number(val);
-      if (!Number.isFinite(parsed)) return null;
-      return Math.round(parsed);
-    }),
-  };
-});
 
 vi.mock('@server/platform/integrations/telegram/telegramNotifications.js', () => ({
   notifyStaffNewOrder: vi.fn(() => Promise.resolve()),
@@ -136,16 +129,21 @@ vi.mock('@server/modules/business/businessAvailability.service.js', () => ({
   },
 }));
 
-vi.mock('@server/platform/config/prisma.js', () => ({
-  getPrisma: vi.fn(() => ({
-    customCakeRequest: {
-      update: vi.fn((args) => Promise.resolve({ ...mockOrder, id: args.where.id, ...args.data })),
-    },
-  })),
-}));
+vi.mock('@server/platform/config/prisma.js', () => {
+  const prismaClient = {
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(prismaClient)),
+  };
+  return {
+    getPrisma: vi.fn(() => prismaClient),
+  };
+});
 
 describe('ordersService.create', () => {
-  it('creates an order and notifies staff', async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('creates an order with initial Received event and notifies staff', async () => {
     const data = {
       contactName: 'Test User',
       contactPhone: '+251911111111',
@@ -158,6 +156,14 @@ describe('ordersService.create', () => {
     const order = await ordersService.create(data, 'usr_123');
     expect(order.id).toBe('FB-TEST001');
     expect(order.contactName).toBe('Test User');
+    expect(orderStatusEventsRepository.create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        orderId: 'FB-TEST001',
+        fromStatus: null,
+        toStatus: 'Received',
+      }),
+    );
   });
 
   it('throws ValidationError when selected date is unavailable', async () => {
@@ -176,6 +182,10 @@ describe('ordersService.create', () => {
 });
 
 describe('ordersService.findAll', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('returns orders', async () => {
     const result = await ordersService.findAll({});
     expect(result).toHaveLength(1);
@@ -202,62 +212,130 @@ describe('ordersService.findById', () => {
 describe('ordersService.update', () => {
   const actor = { userId: 'usr_001', source: 'admin_api' as const };
 
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('throws NotFoundError when the order does not exist', async () => {
     await expect(ordersService.update('FB-NOPE', { status: 'Designing' }, actor))
       .rejects.toThrow('Order not found');
   });
 
   it('promotes only pre-price orders to Priced when price is set', async () => {
+    vi.mocked(ordersRepository.findById)
+      .mockResolvedValueOnce(mockOrder as any)
+      .mockResolvedValueOnce({ ...mockOrder, price: 5000, status: 'Priced' } as any);
+
     const result = await ordersService.update('FB-ABC123', { price: 5000 }, actor);
     expect(result?.status).toBe('Priced');
+    expect(ordersRepository.compareAndSwapStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: 'FB-ABC123',
+        expectedStatus: 'Received',
+        nextStatus: 'Priced',
+      }),
+    );
   });
 
   it('does not revert terminal orders to Priced when price is set', async () => {
     const result = await ordersService.update('FB-COMPLETED', { price: 5000 }, actor);
     expect(result?.status).toBe('Completed');
+    expect(ordersRepository.compareAndSwapStatus).not.toHaveBeenCalled();
   });
 
   it('does not revert cancelled orders to Priced when price is set', async () => {
     const result = await ordersService.update('FB-CANCELLED', { price: 5000 }, actor);
     expect(result?.status).toBe('Cancelled');
+    expect(ordersRepository.compareAndSwapStatus).not.toHaveBeenCalled();
   });
 
   it('throws ValidationError on an invalid explicit status transition and does not write commercials', async () => {
-    vi.mocked(ordersRepository.updateCommercials).mockClear();
     await expect(ordersService.update('FB-COMPLETED', { status: 'Priced', price: 9999 }, actor))
       .rejects.toThrow('Cannot change status from Completed to Priced');
-    expect(ordersRepository.updateCommercials).not.toHaveBeenCalled();
-  });
-});
-
-describe('ordersService.updateCommercials', () => {
-  it('throws on invalid money value', async () => {
-    await expect(ordersService.updateCommercials('FB-ABC123', { price: 'abc' }))
-      .rejects.toThrow('Please enter a valid amount');
+    expect(ordersRepository.update).not.toHaveBeenCalled();
   });
 
-  it('returns null when no commercial fields present', async () => {
-    const result = await ordersService.updateCommercials('FB-ABC123', { designStyle: 'New' });
-    expect(result).toBeNull();
+  it('throws ValidationError when depositAmount exceeds finalPrice instead of silently clamping', async () => {
+    await expect(
+      ordersService.update('FB-ABC123', { finalPrice: 5000, depositAmount: 6000 }, actor),
+    ).rejects.toThrow('Deposit amount cannot exceed final price.');
+    expect(ordersRepository.update).not.toHaveBeenCalled();
   });
 
-  it('updates commercial fields', async () => {
-    const result = await ordersService.updateCommercials('FB-ABC123', { price: 5000 });
-    expect(result?.id).toBe('FB-ABC123');
+  it('throws ValidationError when recording a deposit before the final price exists', async () => {
+    await expect(
+      ordersService.update('FB-ABC123', { depositAmount: 2000 }, actor),
+    ).rejects.toThrow('Please set the final price before recording a deposit.');
+    expect(ordersRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('calculates the remaining balance from the final price and deposit', async () => {
+    await ordersService.update('FB-ABC123', { finalPrice: 5000, depositAmount: 2000 }, actor);
+
+    expect(ordersRepository.update).toHaveBeenCalledWith(
+      expect.anything(),
+      'FB-ABC123',
+      expect.objectContaining({
+        finalPrice: 5000,
+        depositAmount: 2000,
+        remainingBalance: 3000,
+      }),
+    );
+  });
+
+  it('throws ValidationError on invalid money values', async () => {
+    await expect(ordersService.update('FB-ABC123', { price: 'abc' }, actor))
+      .rejects.toThrow('Please enter a valid amount.');
   });
 });
 
 describe('ordersService.changeStatus', () => {
-  it('updates status and notifies customer', async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('updates status atomically and records status event', async () => {
+    vi.mocked(ordersRepository.findById)
+      .mockResolvedValueOnce(mockOrder as any)
+      .mockResolvedValueOnce({ ...mockOrder, status: 'Designing' } as any);
+
     const result = await ordersService.changeStatus('FB-ABC123', 'Designing', {
       userId: 'usr_001',
       source: 'admin_api',
     });
+
     expect(result?.status).toBe('Designing');
+    expect(ordersRepository.compareAndSwapStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: 'FB-ABC123',
+        expectedStatus: 'Received',
+        nextStatus: 'Designing',
+      }),
+    );
+    expect(orderStatusEventsRepository.create).toHaveBeenCalled();
+  });
+
+  it('throws ConflictError when concurrent status update occurs', async () => {
+    vi.mocked(ordersRepository.compareAndSwapStatus).mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      ordersService.changeStatus('FB-ABC123', 'Designing', {
+        userId: 'usr_001',
+        source: 'admin_api',
+      }),
+    ).rejects.toThrow('Order status changed. Please refresh and try again.');
+
+    expect(orderStatusEventsRepository.create).not.toHaveBeenCalled();
   });
 });
 
 describe('ordersService.acceptPrice', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('throws when order not found', async () => {
     await expect(ordersService.acceptPrice('FB-NOPE', 'usr_123', 'customer'))
       .rejects.toThrow('Order not found');
@@ -284,13 +362,67 @@ describe('ordersService.acceptPrice', () => {
   });
 
   it('accepts price and updates to Confirmed transactionally', async () => {
+    vi.mocked(ordersRepository.findById)
+      .mockResolvedValueOnce(mockPricedOrder as any)
+      .mockResolvedValueOnce({ ...mockPricedOrder, status: 'Confirmed', finalPrice: 5000 } as any);
+
     const result = await ordersService.acceptPrice('FB-PRICED', 'usr_123', 'customer');
     expect(result.status).toBe('Confirmed');
-    expect(ordersRepository.acceptPrice).toHaveBeenCalledWith(
-      'FB-PRICED',
-      expect.objectContaining({ finalPrice: 5000 }),
-      expect.objectContaining({ userId: 'usr_123' })
+    expect(ordersRepository.compareAndSwapStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: 'FB-PRICED',
+        expectedStatus: 'Priced',
+        nextStatus: 'Confirmed',
+        data: expect.objectContaining({
+          finalPrice: 5000,
+          remainingBalance: 5000,
+        }),
+      }),
     );
+    expect(orderStatusEventsRepository.create).toHaveBeenCalled();
+  });
+
+  it('calculates the remaining balance after an existing deposit', async () => {
+    const pricedWithDeposit = {
+      ...mockPricedOrder,
+      depositAmount: 2000,
+    };
+    vi.mocked(ordersRepository.findById)
+      .mockResolvedValueOnce(pricedWithDeposit as any)
+      .mockResolvedValueOnce({ ...pricedWithDeposit, status: 'Confirmed' } as any);
+
+    await ordersService.acceptPrice('FB-PRICED', 'usr_123', 'customer');
+
+    expect(ordersRepository.compareAndSwapStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          finalPrice: 5000,
+          remainingBalance: 3000,
+        }),
+      }),
+    );
+  });
+
+  it('rejects confirming a price when the deposit exceeds the final price', async () => {
+    vi.mocked(ordersRepository.findById).mockResolvedValueOnce({
+      ...mockPricedOrder,
+      depositAmount: 6000,
+    } as any);
+
+    await expect(ordersService.acceptPrice('FB-PRICED', 'usr_123', 'customer'))
+      .rejects.toThrow('Deposit amount cannot exceed final price.');
+    expect(ordersRepository.compareAndSwapStatus).not.toHaveBeenCalled();
+  });
+
+  it('throws ConflictError when order is confirmed concurrently', async () => {
+    vi.mocked(ordersRepository.compareAndSwapStatus).mockResolvedValueOnce({ count: 0 });
+
+    await expect(ordersService.acceptPrice('FB-PRICED', 'usr_123', 'customer'))
+      .rejects.toThrow('Order status changed. Please refresh and try again.');
+
+    expect(orderStatusEventsRepository.create).not.toHaveBeenCalled();
   });
 });
 
