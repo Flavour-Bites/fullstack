@@ -70,6 +70,19 @@ export function useOrders(onMutation?: () => void) {
     return false;
   }, [onMutation]);
 
+  const confirmDeposit = useCallback(async (req: CakeRequest) => {
+    try {
+      const { data } = await http.post<ApiResponse>(`/api/requests/${req.id}/confirm-deposit`, {});
+      if (data.success) {
+        showToast('Deposit Confirmed', `40% deposit verified for ${req.contactName}.`, 'success');
+        fetchRequests(true);
+        onMutation?.();
+        return true;
+      }
+    } catch (e: any) { showToast('Confirmation Failed', e?.response?.data?.error || e.message, 'error'); }
+    return false;
+  }, [fetchRequests, onMutation]);
+
   // ── Derived Values ─────────────────────────────────────────
   const totalRevenue = requests.reduce((s, r) => s + orderPrice(r), 0);
   const pendingCount = requests.filter(r => r.status === 'Received').length;
@@ -78,6 +91,6 @@ export function useOrders(onMutation?: () => void) {
   return {
     requests, loading, refreshing,
     totalRevenue, pendingCount, activeCount,
-    fetchRequests, handleDeleteRequest, saveRequestUpdates, advanceStatus,
+    fetchRequests, handleDeleteRequest, saveRequestUpdates, advanceStatus, confirmDeposit,
   };
 }

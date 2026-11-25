@@ -242,7 +242,8 @@ describe('notifyStaffPriceConfirmed', () => {
     expect(text).toContain('Price Confirmed');
     expect(text).toContain('Happy Client');
     expect(text).toContain('25,000 ETB');
-    expect(buttons[0][0].callback_data).toContain('InProgress');
+    expect(buttons[0][0].callback_data).toContain('deposit_confirm:');
+    expect(buttons[1][0].callback_data).toContain('InProgress');
   });
 });
 

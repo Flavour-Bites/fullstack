@@ -72,6 +72,8 @@ export interface CustomCakeRequest {
   priceConfirmedAt?: string;
   depositAmount?: number;
   depositPaidAt?: string;
+  depositPaymentMethod?: string | null;
+  depositReference?: string | null;
   remainingBalance?: number;
   paymentStatus?: 'unpaid' | 'partial' | 'paid' | string;
   bakerNote?: string | null;

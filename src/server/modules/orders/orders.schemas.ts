@@ -43,3 +43,8 @@ export const updateOrderSchema = z.object({
 });
 
 export const acceptPriceSchema = z.object({});
+
+export const submitDepositProofSchema = z.object({
+  paymentMethod: z.enum(['telebirr', 'cbe']),
+  reference: z.string().trim().min(3, 'Please enter your transaction reference or note.').max(120),
+});

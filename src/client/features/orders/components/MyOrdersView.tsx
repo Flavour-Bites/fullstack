@@ -21,6 +21,11 @@ interface FrontendOrder {
   amount: string;
   rawPrice?: number;
   depositRequired?: number;
+  depositAmount?: number;
+  remainingBalance?: number;
+  paymentStatus?: string;
+  depositPaymentMethod?: string | null;
+  depositReference?: string | null;
   bakerNote?: string | null;
   details: string;
   timeline: { title: string; date: string; description: string; done: boolean }[];
@@ -41,8 +46,11 @@ export default function MyOrdersView({ currentUser }: MyOrdersViewProps) {
   const [selectedOrder, setSelectedOrder] = useState<FrontendOrder | null>(null);
   const [searchError, setSearchError] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [depositMethod, setDepositMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [depositRef, setDepositRef] = useState('');
+  const [submittingProof, setSubmittingProof] = useState(false);
   
-  const { requests, refetch, acceptPrice } = useMyOrders();
+  const { requests, refetch, acceptPrice, submitDepositProof } = useMyOrders();
 
   useEffect(() => {
     if (currentUser) {
@@ -81,6 +89,11 @@ export default function MyOrdersView({ currentUser }: MyOrdersViewProps) {
       amount: amountEtb,
       rawPrice: price,
       depositRequired,
+      depositAmount: item.depositAmount ?? 0,
+      remainingBalance: item.remainingBalance ?? 0,
+      paymentStatus: item.paymentStatus ?? 'unpaid',
+      depositPaymentMethod: item.depositPaymentMethod ?? null,
+      depositReference: item.depositReference ?? null,
       bakerNote: item.bakerNote || null,
       details: item.designStyle || 'Custom cake studio creation requested.',
       timeline: [
@@ -313,6 +326,102 @@ export default function MyOrdersView({ currentUser }: MyOrdersViewProps) {
                     </div>
                   </div>
                 )}
+
+                {/* Deposit Payment & Verification Banner */}
+                {selectedOrder.status !== 'Priced' &&
+                  selectedOrder.status !== 'Received' &&
+                  selectedOrder.status !== 'Designing' &&
+                  selectedOrder.status !== 'Cancelled' &&
+                  (selectedOrder.rawPrice ?? 0) > 0 && (
+                    <div className="p-4 bg-stone-50 dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 rounded-xs space-y-3 text-left">
+                      {selectedOrder.paymentStatus === 'partial' || selectedOrder.paymentStatus === 'paid' ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-emerald-600 dark:text-emerald-400 block">
+                              40% Deposit Verified
+                            </span>
+                            <p className="text-xs text-stone-700 dark:text-stone-300 mt-0.5">
+                              Paid: <b>{(selectedOrder.depositAmount || selectedOrder.depositRequired || 0).toLocaleString()} ETB</b> · Remaining at pickup:{' '}
+                              <b>{(selectedOrder.remainingBalance ?? 0).toLocaleString()} ETB</b>
+                            </p>
+                          </div>
+                          <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div>
+                            <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-lux-gold block mb-0.5">
+                              40% Deposit Required ({(selectedOrder.depositRequired ?? 0).toLocaleString()} ETB)
+                            </span>
+                            <p className="text-xs text-stone-600 dark:text-stone-300">
+                              Transfer your 40% deposit via Telebirr (<span className="font-mono font-bold select-all">0952047442</span>) or CBE (<span className="font-mono font-bold select-all">1000624893751</span>), then submit your transaction reference below so Yodit can verify and start baking.
+                            </p>
+                          </div>
+
+                          {selectedOrder.depositReference ? (
+                            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xs text-[11px] font-mono text-amber-800 dark:text-amber-200">
+                              Submitted ({(selectedOrder.depositPaymentMethod || '').toUpperCase()}): <b>{selectedOrder.depositReference}</b> — awaiting verification by Yodit.
+                            </div>
+                          ) : (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                if (!depositRef.trim()) return;
+                                setSubmittingProof(true);
+                                try {
+                                  const ok = await submitDepositProof(selectedOrder.id, {
+                                    paymentMethod: depositMethod,
+                                    reference: depositRef.trim(),
+                                  });
+                                  if (ok) {
+                                    setSelectedOrder((prev) =>
+                                      prev
+                                        ? {
+                                            ...prev,
+                                            depositPaymentMethod: depositMethod,
+                                            depositReference: depositRef.trim(),
+                                          }
+                                        : null,
+                                    );
+                                    setDepositRef('');
+                                  }
+                                } finally {
+                                  setSubmittingProof(false);
+                                }
+                              }}
+                              className="flex flex-col sm:flex-row gap-2"
+                            >
+                              <select
+                                aria-label="Payment method"
+                                value={depositMethod}
+                                onChange={(e) => setDepositMethod(e.target.value as 'telebirr' | 'cbe')}
+                                className="px-2.5 py-2 bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs font-mono rounded-sm text-stone-800 dark:text-stone-200"
+                              >
+                                <option value="telebirr">Telebirr</option>
+                                <option value="cbe">CBE</option>
+                              </select>
+                              <input
+                                type="text"
+                                required
+                                minLength={3}
+                                placeholder="Transaction ref (e.g. TXN123456)"
+                                value={depositRef}
+                                onChange={(e) => setDepositRef(e.target.value)}
+                                className="flex-1 px-3 py-2 bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs font-mono rounded-sm text-stone-800 dark:text-stone-200"
+                              />
+                              <button
+                                type="submit"
+                                disabled={submittingProof || depositRef.trim().length < 3}
+                                className="px-4 py-2 bg-stone-900 hover:bg-lux-gold text-white hover:text-stone-950 font-mono text-xs uppercase tracking-wider font-bold rounded-sm transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                              >
+                                {submittingProof ? 'Sending...' : 'Submit Reference'}
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {/* Design Narrative details */}
                 <div className="space-y-1.5 text-left">

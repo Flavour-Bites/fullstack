@@ -220,7 +220,37 @@ export function handleCallbacks(bot: Bot) {
       await answerCallback(callbackId, 'Cancellation aborted.');
     }
 
-    // 6. Customer Confirm Quoted Price
+    // 6. Staff Confirm 40% Deposit Received
+    else if (data.startsWith("deposit_confirm:")) {
+      const [, orderId] = data.split(":");
+
+      const user = await resolveTelegramUser(ctx);
+      if (!isStaffUser(user)) {
+        await answerCallback(callbackId, '⚠️ Only bakery staff or admin can confirm deposits.');
+        return;
+      }
+
+      try {
+        const updated = await ordersService.confirmDeposit(orderId, {
+          userId: user!.id,
+          source: 'telegram_bot',
+        });
+
+        await editMessage(
+          chatId,
+          messageId,
+          `💵 <b>40% Deposit Verified!</b> for order <code>${escapeHtml(orderId)}</code>\n\n` +
+            `Customer: ${escapeHtml(updated.contactName)} | Deposit: ${updated.depositAmount.toLocaleString()} ETB | Remaining: ${updated.remainingBalance.toLocaleString()} ETB`,
+          getStaffActionButtons(orderId, updated.status as OrderStatus),
+        );
+
+        await answerCallback(callbackId, 'Deposit confirmed!');
+      } catch (err: any) {
+        await answerCallback(callbackId, `⚠️ ${err.message || 'Cannot confirm deposit.'}`);
+      }
+    }
+
+    // 7. Customer Confirm Quoted Price
     else if (data.startsWith("confirm:")) {
       const [, orderId] = data.split(":");
 

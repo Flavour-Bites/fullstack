@@ -39,6 +39,24 @@ export const ordersController = {
     res.json({ success: true, request: updated });
   }),
 
+  submitDepositProof: asyncHandler(async (req: Request, res: Response) => {
+    const updated = await ordersService.submitDepositProof(
+      req.params.id,
+      req.user!.userId,
+      req.user!.role,
+      req.body,
+    );
+    res.json({ success: true, request: updated });
+  }),
+
+  confirmDeposit: asyncHandler(async (req: Request, res: Response) => {
+    const updated = await ordersService.confirmDeposit(req.params.id, {
+      userId: req.user!.userId,
+      source: req.user!.role === 'admin' ? 'admin_api' : 'staff_api',
+    });
+    res.json({ success: true, request: updated });
+  }),
+
   softDelete: asyncHandler(async (req: Request, res: Response) => {
     const order = await ordersService.findById(req.params.id);
     if (!order || order.deletedAt) {

@@ -83,6 +83,8 @@ model CustomCakeRequest {
   priceConfirmedAt   DateTime?
   depositAmount      Int           @default(0)
   depositPaidAt      DateTime?
+  depositPaymentMethod String?
+  depositReference   String?
   remainingBalance   Int           @default(0)
   paymentStatus      PaymentStatus @default(unpaid)
 
