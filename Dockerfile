@@ -31,4 +31,6 @@ USER node
 EXPOSE 3000
 
 ENV NODE_ENV=production
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1
 ENTRYPOINT ["/bin/sh", "/app/docker-entrypoint.sh"]
