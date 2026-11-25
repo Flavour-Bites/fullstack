@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import type { Product, User } from '@shared/types';
@@ -8,20 +8,23 @@ import AnimatedPage from '../components/AnimatedPage';
 import AppLoader from '../components/AppLoader';
 
 import HomeView from '../features/core/components/HomeView';
-import GalleryView from '../features/gallery/components/GalleryView';
-import ProductDetailsPage from '../features/gallery/components/ProductDetailsPage';
-import RequestFormView from '../features/orders/components/RequestFormView';
-import AboutView from '../features/core/components/AboutView';
-import TestimonialsView from '../features/core/components/TestimonialsView';
-import ContactView from '../features/contact/components/ContactView';
-import ProfileView from '../features/users/components/ProfileView';
-import MyOrdersView from '../features/orders/components/MyOrdersView';
-import AdminView from '../features/admin/components/AdminView';
-import { AuthView } from '../features/auth/components/AuthView';
 import { ProtectedRoute } from '../components/ProtectedRoute';
-import NotFoundView from '../components/NotFoundView';
-import SearchModal from '../features/search/components/SearchModal';
-import HelpView from '../features/core/components/HelpView';
+
+const GalleryView = lazy(() => import('../features/gallery/components/GalleryView'));
+const ProductDetailsPage = lazy(() => import('../features/gallery/components/ProductDetailsPage'));
+const RequestFormView = lazy(() => import('../features/orders/components/RequestFormView'));
+const AboutView = lazy(() => import('../features/core/components/AboutView'));
+const TestimonialsView = lazy(() => import('../features/core/components/TestimonialsView'));
+const ContactView = lazy(() => import('../features/contact/components/ContactView'));
+const ProfileView = lazy(() => import('../features/users/components/ProfileView'));
+const MyOrdersView = lazy(() => import('../features/orders/components/MyOrdersView'));
+const AdminView = lazy(() => import('../features/admin/components/AdminView'));
+const AuthView = lazy(() =>
+  import('../features/auth/components/AuthView').then((m) => ({ default: m.AuthView })),
+);
+const NotFoundView = lazy(() => import('../components/NotFoundView'));
+const SearchModal = lazy(() => import('../features/search/components/SearchModal'));
+const HelpView = lazy(() => import('../features/core/components/HelpView'));
 
 import CustomerLayout from '../components/CustomerLayout';
 import AdminLayout from '../components/AdminLayout';
@@ -83,7 +86,8 @@ export default function App() {
         <div className="h-1 w-full bg-gradient-to-r from-stone-900 via-lux-gold to-stone-900 fixed top-0 left-0 z-[1000]" />
 
         <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
+          <Suspense fallback={<AppLoader darkMode={darkMode} />}>
+            <Routes location={location} key={location.pathname}>
 
             {/* Customer Layout (Public & Protected Customer Routes) */}
             <Route element={
@@ -130,16 +134,21 @@ export default function App() {
             </Route>
 
           </Routes>
+          </Suspense>
         </AnimatePresence>
 
-        <SearchModal
-          isOpen={searchOpen}
-          onClose={closeSearch}
-          onSelectCake={(cake) => {
-            selectCake(cake);
-            navigateTo('/gallery');
-          }}
-        />
+        {searchOpen && (
+          <Suspense fallback={null}>
+            <SearchModal
+              isOpen={searchOpen}
+              onClose={closeSearch}
+              onSelectCake={(cake) => {
+                selectCake(cake);
+                    navigateTo('/gallery');
+              }}
+            />
+          </Suspense>
+        )}
       </div>
     </>
   );
