@@ -224,6 +224,28 @@ function validateCloudinaryConfig(isDevOrTest: boolean): void {
   }
 }
 
+function validateRedisConfig(isProd: boolean): void {
+  if (!isProd) return;
+
+  const redisUrl = (process.env.REDIS_URL || '').trim();
+  if (!redisUrl) {
+    throw new Error(
+      'In production, REDIS_URL is required so bot conversation state and rate limiting persist across restarts.'
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(redisUrl);
+  } catch {
+    throw new Error(`REDIS_URL must be a valid redis:// or rediss:// URL, got: "${redisUrl}"`);
+  }
+
+  if (parsed.protocol !== 'redis:' && parsed.protocol !== 'rediss:') {
+    throw new Error(`REDIS_URL must start with redis:// or rediss://, got: "${redisUrl}"`);
+  }
+}
+
 export function validateEnv(): void {
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
@@ -242,6 +264,7 @@ export function validateEnv(): void {
   validateFrontendUrl(process.env.FRONTEND_URL);
   validateJwtSecret(process.env.JWT_SECRET || '');
   validateCloudinaryConfig(nodeEnv === 'development' || nodeEnv === 'test');
+  validateRedisConfig(isProd);
 
   const missingRecommended = recommended.filter((key) => !process.env[key]);
   if (missingRecommended.length > 0) {
