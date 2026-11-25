@@ -12,13 +12,7 @@ export function useMyOrders() {
 
   const query = useQuery<CustomCakeRequest[]>({
     queryKey: queryKeys.orders.all,
-    queryFn: async () => {
-      const { data } = await http.get<ApiResponse<{ requests: CustomCakeRequest[] }>>('/api/requests');
-      if (data.success) {
-        return data.requests ?? [];
-      }
-      throw new Error(data.error || 'Failed to fetch orders');
-    },
+    queryFn: () => fetchAllOrders<CustomCakeRequest>(),
     staleTime: 30_000,
   });
 

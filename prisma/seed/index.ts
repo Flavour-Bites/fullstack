@@ -53,36 +53,43 @@ async function main() {
     console.log(`Upserted category: ${record.id} (${record.name})`);
   }
 
-  // B. Seed Requests
-  for (const req of SAMPLE_REQUESTS) {
-    const record = await prisma.customCakeRequest.upsert({
-      where: { id: req.id },
-      update: req as any,
-      create: req as any
-    });
-    console.log(`Upserted custom cake request: ${record.id} (${record.contactName})`);
-  }
+  const includeSampleData =
+    process.env.NODE_ENV !== 'production' || process.env.SEED_SAMPLE_DATA === 'true';
 
-  // C. Seed Gallery Items
-  for (const item of GALLERY_ITEMS) {
-    const categoryId = categoryMap.get(item.categorySlug) || CATEGORY_SEEDS[0].id;
-    const { categorySlug, ...rest } = item;
-    const record = await prisma.product.upsert({
-      where: { id: item.id },
-      update: { ...rest, categoryId },
-      create: { ...rest, categoryId }
-    });
-    console.log(`Upserted product item: ${record.id} (${record.name})`);
-  }
+  if (includeSampleData) {
+    // B. Seed Requests
+    for (const req of SAMPLE_REQUESTS) {
+      const record = await prisma.customCakeRequest.upsert({
+        where: { id: req.id },
+        update: req as any,
+        create: req as any
+      });
+      console.log(`Upserted custom cake request: ${record.id} (${record.contactName})`);
+    }
 
-  // D. Seed Reviews (idempotent; leaves user-created reviews untouched)
-  for (const review of SAMPLE_REVIEWS) {
-    const record = await prisma.review.upsert({
-      where: { id: review.id },
-      update: review,
-      create: review
-    });
-    console.log(`Upserted review: ${record.id} (${review.author})`);
+    // C. Seed Gallery Items
+    for (const item of GALLERY_ITEMS) {
+      const categoryId = categoryMap.get(item.categorySlug) || CATEGORY_SEEDS[0].id;
+      const { categorySlug, ...rest } = item;
+      const record = await prisma.product.upsert({
+        where: { id: item.id },
+        update: { ...rest, categoryId },
+        create: { ...rest, categoryId }
+      });
+      console.log(`Upserted product item: ${record.id} (${record.name})`);
+    }
+
+    // D. Seed Reviews (idempotent; leaves user-created reviews untouched)
+    for (const review of SAMPLE_REVIEWS) {
+      const record = await prisma.review.upsert({
+        where: { id: review.id },
+        update: review,
+        create: review
+      });
+      console.log(`Upserted review: ${record.id} (${review.author})`);
+    }
+  } else {
+    console.log('Skipping sample requests, gallery items, and reviews in production.');
   }
 
   // E. Seed Business Availability Policy
@@ -92,7 +99,7 @@ async function main() {
       data: {
         isEnabled: true,
         timezone: 'Africa/Addis_Ababa',
-        minimumLeadTimeHours: 24,
+        minimumLeadTimeHours: 48,
         mondayEnabled: false,
         tuesdayEnabled: false,
         wednesdayEnabled: false,
