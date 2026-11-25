@@ -16,6 +16,7 @@ describe('validateEnv', () => {
       CLOUDINARY_URL: 'cloudinary://key:secret@cloud',
       TELEGRAM_OPENID_CONNECT_CLIENT_ID: 'test_client_id',
       TELEGRAM_OPENID_CONNECT_CLIENT_SECRET: 'test_client_secret',
+      REDIS_URL: 'redis://localhost:6379',
     };
   });
 
@@ -146,6 +147,30 @@ describe('validateEnv', () => {
     expect(() => validateEnv()).not.toThrow();
   });
 
+  it('throws when REDIS_URL is missing in production', () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.REDIS_URL;
+    expect(() => validateEnv()).toThrow('In production, REDIS_URL is required');
+  });
+
+  it('throws when REDIS_URL has an invalid protocol in production', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.REDIS_URL = 'http://localhost:6379';
+    expect(() => validateEnv()).toThrow('REDIS_URL must start with redis:// or rediss://');
+  });
+
+  it('accepts rediss:// REDIS_URL in production', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.REDIS_URL = 'rediss://default:secret@redis.example.com:6379';
+    expect(() => validateEnv()).not.toThrow();
+  });
+
+  it('allows missing REDIS_URL in development and test', () => {
+    process.env.NODE_ENV = 'development';
+    delete process.env.REDIS_URL;
+    expect(() => validateEnv()).not.toThrow();
+  });
+
   it('warns about missing recommended vars', () => {
     delete process.env.GEMINI_API_KEY;
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -182,6 +207,7 @@ describe('getEnv and env singleton', () => {
       TELEGRAM_WEBHOOK_SECRET: 'super-secret-token-123',
       TELEGRAM_OPENID_CONNECT_CLIENT_ID: 'test_client_id',
       TELEGRAM_OPENID_CONNECT_CLIENT_SECRET: 'test_client_secret',
+      REDIS_URL: 'redis://localhost:6379',
     };
   });
 
