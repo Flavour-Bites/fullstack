@@ -7,6 +7,11 @@ import { createOrder, type CreateOrderInput } from './services/create-order.serv
 import { updateOrder } from './services/update-order.service';
 import { transitionOrder } from './services/transition-order.service';
 import { confirmOrderPrice } from './services/confirm-order-price.service';
+import {
+  submitDepositProof,
+  confirmDeposit,
+  type SubmitDepositProofInput,
+} from './services/deposit.service';
 import type { OrderActor, OrderUpdateInput } from './orders.types';
 
 export const ordersService = {
@@ -58,6 +63,20 @@ export const ordersService = {
     source?: OrderActor['source'],
   ) {
     return confirmOrderPrice(orderId, userId, role, source);
+  },
+
+  submitDepositProof(
+    orderId: string,
+    userId: string,
+    role: string,
+    input: SubmitDepositProofInput,
+    source?: OrderActor['source'],
+  ) {
+    return submitDepositProof(orderId, userId, role, input, source);
+  },
+
+  confirmDeposit(orderId: string, actor: OrderActor) {
+    return confirmDeposit(orderId, actor);
   },
 
   findActiveByUserId(userId: string, limit = 5) {

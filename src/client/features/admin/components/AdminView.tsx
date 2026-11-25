@@ -159,6 +159,7 @@ export default function AdminView({ activeTab, onTabChange, currentUser }: Reado
             handleDeleteRequest={orders.handleDeleteRequest}
             saveRequestUpdates={orders.saveRequestUpdates}
             advanceStatus={orders.advanceStatus}
+            confirmDeposit={orders.confirmDeposit}
           />
         )}
 

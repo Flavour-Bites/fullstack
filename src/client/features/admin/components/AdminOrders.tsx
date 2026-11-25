@@ -19,9 +19,10 @@ interface AdminOrdersProps {
   handleDeleteRequest: (id: string, name: string) => Promise<boolean | undefined>;
   saveRequestUpdates: (id: string, name: string, editStatus: string, editCost: number) => Promise<boolean | undefined>;
   advanceStatus: (req: CakeRequest, next: string) => Promise<boolean | undefined>;
+  confirmDeposit?: (req: CakeRequest) => Promise<boolean | undefined>;
 }
 
-export default function AdminOrders({ requests, loading, handleDeleteRequest, saveRequestUpdates, advanceStatus }: AdminOrdersProps) {
+export default function AdminOrders({ requests, loading, handleDeleteRequest, saveRequestUpdates, advanceStatus, confirmDeposit }: AdminOrdersProps) {
   const [selectedRequest, setSelectedRequest] = useState<CakeRequest | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -132,6 +133,28 @@ export default function AdminOrders({ requests, loading, handleDeleteRequest, sa
                     >
                       <ArrowRight className="w-3 h-3" /> Mark as {next}
                     </button>
+                  )}
+                  {confirmDeposit &&
+                    req.paymentStatus === 'unpaid' &&
+                    orderPrice(req) > 0 &&
+                    req.status !== 'Cancelled' &&
+                    req.status !== 'Completed' && (
+                      <button
+                        onClick={e => { e.stopPropagation(); confirmDeposit(req); }}
+                        className="bg-emerald-500/10 hover:bg-emerald-500 text-emerald-600 dark:text-emerald-400 hover:text-white text-[9px] font-mono tracking-wider font-bold py-1 px-2.5 rounded-xs border border-emerald-500/30 flex items-center gap-1 transition-all cursor-pointer"
+                      >
+                        Confirm 40% Deposit
+                      </button>
+                    )}
+                  {req.paymentStatus === 'partial' && (
+                    <span className="text-[9px] font-mono uppercase font-bold px-2 py-1 rounded-xs bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                      40% Deposit Paid
+                    </span>
+                  )}
+                  {req.paymentStatus === 'unpaid' && (req as any).depositReference && (
+                    <span className="text-[9px] font-mono px-2 py-1 rounded-xs bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300">
+                      Ref ({String((req as any).depositPaymentMethod || '').toUpperCase()}): {(req as any).depositReference}
+                    </span>
                   )}
                 </div>
                 <div className="flex gap-1">

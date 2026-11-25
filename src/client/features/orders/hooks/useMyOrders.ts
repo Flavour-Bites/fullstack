@@ -48,6 +48,32 @@ export function useMyOrders() {
     }
   };
 
+  const submitDepositProof = async (
+    id: string,
+    payload: { paymentMethod: 'telebirr' | 'cbe'; reference: string },
+  ) => {
+    try {
+      const { data } = await http.post<ApiResponse<{ request: CustomCakeRequest }>>(
+        `/api/requests/${id}/deposit-proof`,
+        payload,
+      );
+      if (data.success) {
+        toast?.showToast(
+          'Payment Reference Submitted',
+          'Yodit has been notified to verify your 40% deposit.',
+          'success',
+        );
+        await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+        return true;
+      }
+      throw new Error(data.error || 'Failed to submit payment reference');
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || err.message || 'Unable to submit payment reference.';
+      toast?.showToast('Submission Failed', msg, 'error');
+      return false;
+    }
+  };
+
   return {
     requests: query.data ?? [],
     isLoading: query.isLoading,
@@ -56,5 +82,6 @@ export function useMyOrders() {
     refetch: query.refetch,
     cancelRequest,
     acceptPrice,
+    submitDepositProof,
   };
 }
