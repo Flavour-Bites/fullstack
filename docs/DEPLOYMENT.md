@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 24+
 - PostgreSQL database (Neon recommended)
-- Redis instance (optional, in-memory fallback available)
+- Redis instance (required in production)
 - Telegram Bot Token (from [@BotFather](https://t.me/BotFather))
 - Google Gemini API Key
 - Cloudinary account
@@ -16,12 +16,13 @@
 DATABASE_URL=postgresql://user:pass@host/db
 TELEGRAM_BOT_TOKEN=your_bot_token
 JWT_SECRET=your_secret_key
-APP_URL=https://your-domain.com
+APP_URL=https://your-api-domain.com
+FRONTEND_URL=https://your-frontend-domain.com
 
 # Optional (with defaults)
 PORT=3000
 
-# Redis (optional - falls back to in-memory)
+# Redis (required in production)
 REDIS_URL=redis://user:pass@host:6379
 
 # Cloudinary (required for image upload)
@@ -66,9 +67,13 @@ The frontend bundle must contain the backend's absolute URL, so `VITE_API_URL` i
 ```bash
 npm install
 npx prisma generate
-npx prisma db push
+npx prisma migrate deploy
 npm run db:seed
 ```
+
+For a database previously created with `prisma db push`, see
+[Existing databases](#existing-databases-created-with-prisma-db-push) before
+running `migrate deploy`.
 
 ## Development
 
@@ -102,7 +107,7 @@ containers, so no `.env` changes are needed.
 
 ```bash
 npm run dev:db        # start Postgres (5432) + Redis (6379), wait for health
-npm run db:push       # first time / after schema changes (no migration baseline yet)
+npx prisma migrate deploy  # apply the checked-in baseline
 npm run db:seed       # optional sample data
 npm run dev           # Vite (localhost:5173) + nodemon API (localhost:3000), both watch
 # or individually: npm run dev:web  /  npm run dev:server
@@ -111,7 +116,7 @@ npm run dev           # Vite (localhost:5173) + nodemon API (localhost:3000), bo
 Notes:
 
 - Host ports are overridable: `DEV_POSTGRES_PORT=5430 DEV_REDIS_PORT=6380 npm run dev:db`
-  (e.g. if a system Postgres already owns 5432). Server and `db:push` scripts
+  (e.g. if a system Postgres already owns 5432). Server and Prisma commands
   pick up the same override.
 - Dev servers are http + loopback: cookies are `Lax`/non-`Secure` and the
   Telegram webhook registration is skipped, so the real bot is never touched.
@@ -130,6 +135,17 @@ Telegram OIDC + webhook).
 
 See `.local/README.md` for the full guide.
 
+## Telegram OIDC Callback
+
+Register the backend callback URL with BotFather before enabling web login:
+
+```text
+/setoauthcallback https://your-api-domain.com/api/auth/telegram/callback
+```
+
+The URL must exactly match `APP_URL` plus `/api/auth/telegram/callback`, and it
+must be publicly reachable over HTTPS.
+
 ## Telegram Webhook
 
 In production, the bot registers its webhook automatically on startup:
@@ -142,18 +158,59 @@ The webhook URL is `{APP_URL}/bot/webhook` and is secured with `TELEGRAM_WEBHOOK
 
 ## Database Migrations
 
+The migration history is squashed into one baseline,
+`prisma/migrations/20261212000000_baseline`. The Docker entrypoint runs
+`prisma migrate deploy` and refuses to start the server if migrations fail.
+
 ```bash
-npx prisma db push         # Push schema changes (dev)
-npx prisma migrate dev     # Create migration (staging)
-npx prisma migrate deploy  # Apply migrations (production)
+npx prisma migrate deploy    # Apply migrations (fresh DB, production, CI)
+npx prisma migrate status    # Verify history and pending migrations
+npx prisma migrate diff \
+  --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.prisma \
+  --exit-code                # Verify the live schema matches the Prisma schema
+npx prisma migrate dev --name descriptive_name  # Create a new migration
 ```
+
+`npx prisma db push` is only for disposable local databases. Never use it
+against a database that contains real customer data.
+
+### Existing databases created with `prisma db push`
+
+A db-push database has the schema but no matching migration history. Do not
+reset it. First verify that the live schema exactly matches the current Prisma
+schema:
+
+```bash
+npx prisma migrate diff \
+  --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.prisma \
+  --exit-code
+```
+
+If the command reports no difference, record the baseline explicitly:
+
+```bash
+npm run db:baseline -- --confirm
+```
+
+The runtime image includes this script, so it can also be run from the Render
+shell. The script refuses to modify anything if the schema has drifted. Reconcile the
+drift manually and take a backup before retrying. If the diff is empty, the
+script records the baseline and applies any pending migrations without touching
+existing rows.
 
 ## Deploy Checklist
 
 - [ ] All environment variables configured (no fallback defaults in production)
 - [ ] `JWT_SECRET` is strong and unique
+- [ ] `FRONTEND_URL` points at the deployed frontend origin
 - [ ] `NODE_ENV=production` set (enables secure cookies, disables Vite middleware)
-- [ ] Database migrated and seeded
-- [ ] Telegram webhook secret set
+- [ ] Database backup/PITR confirmed before migrating
+- [ ] `npx prisma migrate deploy` succeeds on a fresh database
+- [ ] `npx prisma migrate status` reports no pending migrations
+- [ ] Live schema matches `prisma/schema.prisma`
+- [ ] Seed/bootstrap data reviewed (the entrypoint does not run seed)
+- [ ] Telegram OIDC callback and webhook registered
 - [ ] Cloudinary credentials configured
-- [ ] Redis URL configured (optional but recommended for production)
+- [ ] `REDIS_URL` configured (required in production)
