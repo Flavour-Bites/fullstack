@@ -28,7 +28,7 @@
 | Bot | grammY (Telegram) |
 | AI | Google Gemini 2.0 Flash |
 | Media | Cloudinary (signed direct upload) |
-| Cache | Redis (hand-rolled RESP client, in-memory fallback) |
+| Cache | Redis via node-redis (in-memory store only when `REDIS_URL` is unset) |
 | Tests | Vitest + Testing Library + jsdom |
 
 ---

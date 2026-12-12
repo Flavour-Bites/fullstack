@@ -1,29 +1,5 @@
-import net from 'net';
-import tls from 'tls';
+import { createClient, type RedisClientType } from 'redis';
 import { env } from '../../config/env';
-
-type RedisSocket = net.Socket | tls.TLSSocket;
-
-function encodeCommand(parts: Array<string | number>) {
-  return `*${parts.length}\r\n${parts.map((part) => {
-    const text = String(part);
-    return `$${Buffer.byteLength(text)}\r\n${text}\r\n`;
-  }).join('')}`;
-}
-
-function parseSimpleResponse(raw: string): string | null {
-  if (raw.startsWith('$-1')) return null;
-  if (raw.startsWith('+')) return raw.slice(1).split('\r\n')[0];
-  if (raw.startsWith(':')) return raw.slice(1).split('\r\n')[0];
-  if (raw.startsWith('$')) {
-    const [, rest] = raw.split('\r\n', 2);
-    return rest ?? null;
-  }
-  if (raw.startsWith('-')) {
-    throw new Error(raw.slice(1).split('\r\n')[0]);
-  }
-  return raw;
-}
 
 export interface KeyValueStore {
   get(key: string): Promise<string | null>;
@@ -32,6 +8,13 @@ export interface KeyValueStore {
 }
 
 const MEMORY_STORE_MAX_ENTRIES = 10_000;
+const REDIS_CONNECT_TIMEOUT_MS = 2_000;
+const REDIS_RECONNECT_ATTEMPTS = 3;
+const REDIS_RECONNECT_BASE_DELAY_MS = 100;
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
 
 class MemoryStore implements KeyValueStore {
   private values = new Map<string, { value: string; expiresAt: number | null }>();
@@ -79,143 +62,80 @@ class MemoryStore implements KeyValueStore {
 }
 
 export class RedisStore implements KeyValueStore {
-  private url: URL;
-  private socket: RedisSocket | null = null;
-  private connectPromise: Promise<RedisSocket> | null = null;
+  private readonly client: RedisClientType;
+  private connectPromise: Promise<void> | null = null;
+  private connectionErrorLogged = false;
 
   constructor(redisUrl = env.REDIS_URL) {
     if (!redisUrl) {
       throw new Error('REDIS_URL is not configured.');
     }
-    this.url = new URL(redisUrl);
-  }
 
-  private async getSocket(): Promise<RedisSocket> {
-    if (this.socket && !this.socket.destroyed) return this.socket;
-    if (this.connectPromise !== null) return this.connectPromise;
+    this.client = createClient({
+      url: redisUrl,
+      disableOfflineQueue: true,
+      socket: {
+        connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+        reconnectStrategy: (retries) => {
+          if (retries >= REDIS_RECONNECT_ATTEMPTS) return false;
+          return Math.min(REDIS_RECONNECT_BASE_DELAY_MS * 2 ** retries, 1_000);
+        },
+      },
+    });
 
-    this.connectPromise = this.createSocket();
-    try {
-      this.socket = await this.connectPromise;
-      return this.socket;
-    } finally {
-      this.connectPromise = null;
-    }
-  }
+    this.client.on('error', (error) => {
+      if (!this.connectionErrorLogged) {
+        console.warn(`[Redis] Connection error: ${errorMessage(error)}`);
+        this.connectionErrorLogged = true;
+      }
+    });
 
-  private createSocket(): Promise<RedisSocket> {
-    const port = Number(this.url.port || (this.url.protocol === 'rediss:' ? 6380 : 6379));
-    const host = this.url.hostname;
-    const secure = this.url.protocol === 'rediss:';
-
-    return new Promise<RedisSocket>((resolve, reject) => {
-      const s = secure
-        ? tls.connect({ host, port, servername: host }, () => resolve(s))
-        : net.connect({ host, port }, () => resolve(s));
-      s.once('error', reject);
+    this.client.on('ready', () => {
+      if (this.connectionErrorLogged) {
+        console.info('[Redis] Connection restored.');
+      }
+      this.connectionErrorLogged = false;
     });
   }
 
-  private async send(parts: Array<string | number>): Promise<string | null> {
-    const password = decodeURIComponent(this.url.password || '');
-    const username = decodeURIComponent(this.url.username || '');
+  private async ensureConnected() {
+    if (this.client.isReady) return;
+    if (this.connectPromise) return this.connectPromise;
+    if (this.client.isOpen) {
+      throw new Error('Redis client is reconnecting.');
+    }
 
-    const socket = await this.getSocket();
-
-    const writeAndRead = (command: Array<string | number>) => new Promise<string>((resolve, reject) => {
-      let data = '';
-      const onData = (chunk: Buffer) => {
-        data += chunk.toString('utf8');
-        if (data.includes('\r\n')) {
-          socket.off('data', onData);
-          resolve(data);
-        }
-      };
-      socket.on('data', onData);
-      socket.once('error', (err) => {
-        socket.off('data', onData);
-        this.socket = null;
-        reject(err);
+    this.connectPromise = this.client.connect()
+      .then(() => undefined)
+      .finally(() => {
+        this.connectPromise = null;
       });
-      socket.write(encodeCommand(command));
-    });
-
-    try {
-      if (password && !this._authenticated) {
-        const authCommand = username ? ['AUTH', username, password] : ['AUTH', password];
-        parseSimpleResponse(await writeAndRead(authCommand));
-        this._authenticated = true;
-      }
-      return parseSimpleResponse(await writeAndRead(parts));
-    } catch (err) {
-      this.socket = null;
-      this._authenticated = false;
-      throw err;
-    }
+    return this.connectPromise;
   }
 
-  private _authenticated = false;
-
-  async get(key: string) {
-    return this.send(['GET', key]);
-  }
-
-  async set(key: string, value: string, ttlSeconds?: number) {
-    if (ttlSeconds) {
-      await this.send(['SET', key, value, 'EX', ttlSeconds]);
-    } else {
-      await this.send(['SET', key, value]);
-    }
-  }
-
-  async del(key: string) {
-    await this.send(['DEL', key]);
-  }
-}
-
-export class ResilientRedisStore implements KeyValueStore {
-  private primary: RedisStore;
-  private fallback = new MemoryStore();
-  private failed = false;
-
-  constructor(redisUrl = env.REDIS_URL) {
-    this.primary = new RedisStore(redisUrl);
+  private async execute<T>(command: (client: RedisClientType) => Promise<T>): Promise<T> {
+    await this.ensureConnected();
+    return command(this.client);
   }
 
   async get(key: string) {
-    if (!this.failed) {
-      try {
-        return await this.primary.get(key);
-      } catch (err: any) {
-        console.warn(`[Redis] Failed (${err.message}). Falling back to in-memory store.`);
-        this.failed = true;
-      }
-    }
-    return this.fallback.get(key);
+    return this.execute((client) => client.get(key) as Promise<string | null>);
   }
 
   async set(key: string, value: string, ttlSeconds?: number) {
-    if (!this.failed) {
-      try {
-        return await this.primary.set(key, value, ttlSeconds);
-      } catch (err: any) {
-        console.warn(`[Redis] Failed (${err.message}). Falling back to in-memory store.`);
-        this.failed = true;
-      }
-    }
-    return this.fallback.set(key, value, ttlSeconds);
+    await this.execute((client) => (
+      ttlSeconds
+        ? client.set(key, value, { expiration: { type: 'EX', value: ttlSeconds } })
+        : client.set(key, value)
+    ));
   }
 
   async del(key: string) {
-    if (!this.failed) {
-      try {
-        return await this.primary.del(key);
-      } catch (err: any) {
-        console.warn(`[Redis] Failed (${err.message}). Falling back to in-memory store.`);
-        this.failed = true;
-      }
-    }
-    return this.fallback.del(key);
+    await this.execute((client) => client.del(key));
+  }
+
+  destroy() {
+    this.client.destroy();
   }
 }
 
@@ -224,7 +144,7 @@ let redisInstance: KeyValueStore | null = null;
 export function getRedisStore() {
   if (!redisInstance) {
     if (env.REDIS_URL) {
-      redisInstance = new ResilientRedisStore();
+      redisInstance = new RedisStore();
     } else {
       console.warn('[Redis] REDIS_URL not set. Using in-memory store. Conversation state will NOT persist across restarts or scale across replicas.');
       redisInstance = new MemoryStore();

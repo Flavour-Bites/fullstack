@@ -56,5 +56,5 @@ Staff and customers interact via inline keyboards:
 
 - **Inbound**: grammY framework (webhook-based, POST /bot/webhook)
 - **Outbound**: Raw fetch API calls to Telegram Bot API
-- **Conversation State**: Redis (with in-memory fallback)
+- **Conversation State**: Redis via node-redis (in-memory store only when `REDIS_URL` is unset)
 - **Authentication**: Telegram Login Widget on the web frontend

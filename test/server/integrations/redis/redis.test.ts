@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { setRedisStoreForTests, getRedisStore } from '@server/platform/integrations/redis/redisClient.js';
+import { setRedisStoreForTests, getRedisStore, RedisStore } from '@server/platform/integrations/redis/redisClient.js';
 
 const MEMORY_STORE_MAX_ENTRIES = 10_000;
 
@@ -189,20 +189,34 @@ describe('MemoryStore eviction boundary', () => {
   });
 });
 
-describe('ResilientRedisStore fallback', () => {
-  it('falls back to memory store when Redis throws', async () => {
-    process.env.REDIS_URL = 'redis://invalid-host-that-does-not-exist:6379';
-    setRedisStoreForTests(null);
-    const store = getRedisStore();
+describe('RedisStore failure behavior', () => {
+  it('rejects when Redis is unreachable instead of using process memory', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new RedisStore('redis://127.0.0.1:1');
 
-    // Setting a key with dead Redis should not throw, it should fall back to memory
-    await store.set('resilientKey', 'resilientVal');
-    expect(await store.get('resilientKey')).toBe('resilientVal');
-    await store.del('resilientKey');
-    expect(await store.get('resilientKey')).toBeNull();
+    try {
+      await expect(store.get('key')).rejects.toThrow();
+    } finally {
+      store.destroy();
+      warnSpy.mockRestore();
+    }
+  });
+});
 
-    delete process.env.REDIS_URL;
+describe('getRedisStore primary selection', () => {
+  const savedRedisUrl = process.env.REDIS_URL;
+
+  afterEach(() => {
+    if (savedRedisUrl) process.env.REDIS_URL = savedRedisUrl;
+    else delete process.env.REDIS_URL;
     setRedisStoreForTests(null);
+  });
+
+  it('uses RedisStore when REDIS_URL is configured', () => {
+    process.env.REDIS_URL = 'redis://localhost:6379';
+    setRedisStoreForTests(null);
+
+    expect(getRedisStore()).toBeInstanceOf(RedisStore);
   });
 });
 
