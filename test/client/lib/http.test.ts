@@ -7,20 +7,17 @@ import {
   responseBody,
 } from '@client/lib/http';
 import { ApiError } from '@/shared/api';
-import { setToken, clearToken } from '@client/lib/tokenStorage';
 
 describe('http transport layer & interceptors', () => {
   let originalAdapter: any;
 
   beforeEach(() => {
     originalAdapter = http.defaults.adapter;
-    clearToken();
     vi.restoreAllMocks();
   });
 
   afterEach(() => {
     http.defaults.adapter = originalAdapter;
-    clearToken();
     vi.unstubAllGlobals();
   });
 
@@ -71,9 +68,7 @@ describe('http transport layer & interceptors', () => {
   });
 
   describe('response interceptor and error normalization', () => {
-    it('clears token on 401 Unauthorized response', async () => {
-      setToken('token-to-clear');
-
+    it('normalizes 401 Unauthorized responses into ApiError', async () => {
       http.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
         const error: any = new Error('Unauthorized');
         error.response = {
@@ -86,8 +81,9 @@ describe('http transport layer & interceptors', () => {
         throw error;
       };
 
-      await expect(http.get('/api/protected')).rejects.toThrow('Session expired');
-      expect(localStorage.getItem('flavourbites_token')).toBeNull();
+      await expect(http.get('/api/protected')).rejects.toMatchObject({
+        message: 'Session expired',
+      });
     });
 
     it('normalizes server error messages into ApiError', async () => {

@@ -91,7 +91,7 @@ export default function OrderTrackingView({ requests, onDelete, onAcceptPrice }:
                       <div>{((req as any).finalPrice ?? (req as any).price ?? 0).toLocaleString()} ETB</div>
                       {req.status === 'Priced' && (
                         <div className="text-[10px] text-stone-500 font-normal">
-                          50% Dep: {Math.round((((req as any).finalPrice ?? (req as any).price ?? 0) * 0.5)).toLocaleString()} ETB
+                          40% Dep: {Math.round((((req as any).finalPrice ?? (req as any).price ?? 0) * 0.4)).toLocaleString()} ETB
                         </div>
                       )}
                     </td>

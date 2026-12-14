@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useToast } from '@client/components/Toast';
 import { http } from '@client/lib/http';
+import { fetchAllOrders } from '@client/features/orders/api/orders.api';
 import type { ApiResponse } from '@/shared/api';
 import type { CakeRequest } from '../types';
 import { orderPrice } from '../types';
@@ -15,11 +16,9 @@ export function useOrders(onMutation?: () => void) {
   const fetchRequests = useCallback(async (silent = false) => {
     if (!silent) setRefreshing(true);
     try {
-      const { data } = await http.get<ApiResponse<{ requests: CakeRequest[] }>>('/api/requests');
-      if (data.success) {
-        setRequests(data.requests || []);
-        if (!silent) showToast('Orders Refreshed', `Loaded ${data.requests?.length || 0} orders.`, 'info');
-      } else throw new Error(data.error);
+      const orders = await fetchAllOrders<CakeRequest>();
+      setRequests(orders);
+      if (!silent) showToast('Orders Refreshed', `Loaded ${orders.length} orders.`, 'info');
     } catch (err: any) {
       showToast('Sync Failed', err.message, 'error');
     } finally {
@@ -71,6 +70,19 @@ export function useOrders(onMutation?: () => void) {
     return false;
   }, [onMutation]);
 
+  const confirmDeposit = useCallback(async (req: CakeRequest) => {
+    try {
+      const { data } = await http.post<ApiResponse>(`/api/requests/${req.id}/confirm-deposit`, {});
+      if (data.success) {
+        showToast('Deposit Confirmed', `40% deposit verified for ${req.contactName}.`, 'success');
+        fetchRequests(true);
+        onMutation?.();
+        return true;
+      }
+    } catch (e: any) { showToast('Confirmation Failed', e?.response?.data?.error || e.message, 'error'); }
+    return false;
+  }, [fetchRequests, onMutation]);
+
   // ── Derived Values ─────────────────────────────────────────
   const totalRevenue = requests.reduce((s, r) => s + orderPrice(r), 0);
   const pendingCount = requests.filter(r => r.status === 'Received').length;
@@ -79,6 +91,6 @@ export function useOrders(onMutation?: () => void) {
   return {
     requests, loading, refreshing,
     totalRevenue, pendingCount, activeCount,
-    fetchRequests, handleDeleteRequest, saveRequestUpdates, advanceStatus,
+    fetchRequests, handleDeleteRequest, saveRequestUpdates, advanceStatus, confirmDeposit,
   };
 }

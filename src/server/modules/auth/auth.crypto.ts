@@ -104,16 +104,8 @@ export async function verifyOidcIdToken(
   return claims;
 }
 
-export function getTokenFromRequest(req: { cookies?: Record<string, string>; headers: Record<string, any> }) {
-  const cookieToken = req.cookies?.auth_token;
-  if (cookieToken) return cookieToken;
-
-  const authHeader = req.headers.authorization || req.headers.Authorization;
-  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7);
-  }
-
-  return null;
+export function getTokenFromRequest(req: { cookies?: Record<string, string> }) {
+  return req.cookies?.auth_token ?? null;
 }
 
 import { THIRTY_DAYS_MS } from '@shared/constants/index.js';

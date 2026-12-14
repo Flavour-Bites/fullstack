@@ -31,6 +31,16 @@ export default defineConfig(({ mode }) => {
       // stays independent: Vercel deploys dist/client, Render deploys the server.
       outDir: 'dist/client',
       emptyOutDir: true,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+            'vendor-motion': ['motion'],
+            'vendor-query': ['@tanstack/react-query'],
+            'vendor-icons': ['lucide-react'],
+          },
+        },
+      },
     },
     resolve: {
       alias: {

@@ -4,6 +4,15 @@ import { asyncHandler } from '../../platform/middleware/asyncHandler';
 import { ValidationError } from '../../platform/errors/index';
 import { env, isLocalhostUrl } from '../../platform/config/env';
 import { oidcCallbackSchema } from '../../modules/auth/auth.schemas';
+import type { LoginResponse } from '../../modules/auth/auth.types';
+
+type PublicLoginResponse = Omit<LoginResponse, 'token'>;
+
+function withoutToken(result: LoginResponse): PublicLoginResponse {
+  const response = { ...result };
+  delete response.token;
+  return response;
+}
 
 export function getTelegramRedirectUri(req: Request): string {
   const forwardedHost = req.get('x-forwarded-host');
@@ -61,7 +70,7 @@ export const authController = {
         : `${frontendBase}/`;
       res.redirect(redirectTarget);
     } else {
-      res.json(result);
+      res.json(withoutToken(result));
     }
   }),
 
@@ -71,7 +80,7 @@ export const authController = {
     if (result.token) {
       res.cookie('auth_token', result.token, authService.authCookieOptions);
     }
-    res.json(result);
+    res.json(withoutToken(result));
   }),
 
   setPassword: asyncHandler(async (req: Request, res: Response) => {
@@ -90,7 +99,7 @@ export const authController = {
     if (result.token) {
       res.cookie('auth_token', result.token, authService.authCookieOptions);
     }
-    res.json(result);
+    res.json(withoutToken(result));
   }),
 
   logout: asyncHandler(async (_req: Request, res: Response) => {

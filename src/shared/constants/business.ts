@@ -19,10 +19,10 @@ export const BUSINESS_INFO = {
   phone: '+251 952047442',
   phoneFormatted: '+251 952 047 442',
   hours: {
-    pickup: 'Tue - Sun: 9:00 AM - 6:00 PM',
-    consultations: 'Mon - Sat: 10:00 AM - 5:00 PM',
-    closed: 'Mondays (Studio Prep)',
-    pickupAm: 'ማክሰኞ — እሑድ፣ ከጠዋቱ 3:00 — ምሽቱ 12:00',
+    pickup: 'Sat - Sun: 9:00 AM - 6:00 PM',
+    consultations: 'Mon - Fri: 9:00 AM - 6:00 PM',
+    closed: 'Mon - Fri (Studio Baking & Prep)',
+    pickupAm: 'ቅዳሜ እና እሑድ፣ ከጠዋቱ 3:00 — ምሽቱ 12:00',
   },
   location: {
     name: 'Garment Studio',

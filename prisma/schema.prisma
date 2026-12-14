@@ -83,6 +83,8 @@ model CustomCakeRequest {
   priceConfirmedAt   DateTime?
   depositAmount      Int           @default(0)
   depositPaidAt      DateTime?
+  depositPaymentMethod String?
+  depositReference   String?
   remainingBalance   Int           @default(0)
   paymentStatus      PaymentStatus @default(unpaid)
 
@@ -188,7 +190,7 @@ model BusinessAvailabilityPolicy {
   id                     String   @id @default(cuid())
   isEnabled              Boolean  @default(true)
   timezone               String   @default("Africa/Addis_Ababa")
-  minimumLeadTimeHours   Int      @default(24)
+  minimumLeadTimeHours   Int      @default(48)
   mondayEnabled          Boolean  @default(false)
   tuesdayEnabled         Boolean  @default(false)
   wednesdayEnabled       Boolean  @default(false)

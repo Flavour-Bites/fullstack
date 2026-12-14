@@ -9,6 +9,7 @@ vi.mock('@server/modules/auth/auth.service.js', () => ({
     initiateOidcFlow: vi.fn(),
     handleOidcCallback: vi.fn(),
     finalizeTelegramLogin: vi.fn(),
+    telegramPasswordLogin: vi.fn(),
     authCookieOptions: { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 999 },
   },
 }));
@@ -198,7 +199,7 @@ describe('authController.finalizeTelegram', () => {
     vi.clearAllMocks();
   });
 
-  it('returns token on valid password', async () => {
+  it('returns the user without exposing the token in JSON', async () => {
     vi.mocked(authService.finalizeTelegramLogin).mockResolvedValueOnce({
       success: true,
       token: 'jwt_app_token',
@@ -213,7 +214,6 @@ describe('authController.finalizeTelegram', () => {
     expect(authService.finalizeTelegramLogin).toHaveBeenCalledWith('12345', 'correct');
     expect(res.json).toHaveBeenCalledWith({
       success: true,
-      token: 'jwt_app_token',
       user: { id: 'usr_1', name: 'User' },
     });
   });
@@ -231,5 +231,58 @@ describe('authController.finalizeTelegram', () => {
     await authController.finalizeTelegram(req, res, vi.fn());
 
     expect(res.cookie).toHaveBeenCalledWith('auth_token', 'jwt_app_token', expect.any(Object));
+  });
+});
+
+describe('authController.handleTelegramCallback (POST)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sets the auth cookie and omits the token from JSON', async () => {
+    vi.mocked(authService.handleOidcCallback).mockResolvedValueOnce({
+      success: true,
+      token: 'jwt_app_token',
+      user: { id: 'usr_1', name: 'User' } as any,
+    });
+
+    const req = mockReq({
+      method: 'POST',
+      body: { code: 'c_123', state: 's_123' },
+    });
+    const res = mockRes();
+
+    await authController.handleTelegramCallback(req, res, vi.fn());
+
+    expect(res.cookie).toHaveBeenCalledWith('auth_token', 'jwt_app_token', expect.any(Object));
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      user: { id: 'usr_1', name: 'User' },
+    });
+  });
+});
+
+describe('authController.telegramPasswordLogin', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sets the auth cookie and omits the token from JSON', async () => {
+    vi.mocked(authService.telegramPasswordLogin).mockResolvedValueOnce({
+      success: true,
+      token: 'jwt_app_token',
+      user: { id: 'usr_1', name: 'User' } as any,
+    });
+
+    const req = mockReq({ body: { telegramId: '12345', password: 'correct' } });
+    const res = mockRes();
+
+    await authController.telegramPasswordLogin(req, res, vi.fn());
+
+    expect(res.cookie).toHaveBeenCalledWith('auth_token', 'jwt_app_token', expect.any(Object));
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      user: { id: 'usr_1', name: 'User' },
+    });
   });
 });

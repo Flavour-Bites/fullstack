@@ -34,8 +34,22 @@ describe('chatbotService', () => {
       { role: 'user', text: 'What is the price of custom cakes?' },
     ]);
 
-    expect(reply).toContain('4,500 ETB');
+    expect(reply).toContain('2,500 ETB');
     expect(reply).toContain('Book Custom Cake');
+  });
+
+  it('returns fallback payment and deposit details when asking about payment', async () => {
+    mockIsConfigured.mockReturnValue(false);
+
+    const reply = await chatbotService.chat([
+      { role: 'user', text: 'How do I pay the deposit? Do you take Telebirr?' },
+    ]);
+
+    expect(reply).toContain('40% deposit');
+    expect(reply).toContain('Telebirr');
+    expect(reply).toContain('0952047442');
+    expect(reply).toContain('CBE');
+    expect(reply).toContain('1000624893751');
   });
 
   it('returns fallback pickup location details when asking about location', async () => {
@@ -61,7 +75,7 @@ describe('chatbotService', () => {
       { role: 'user', text: 'Can I get a cake for Sunday?' },
     ]);
 
-    expect(reply).toContain('48 to 72 hours');
+    expect(reply).toContain('48 hours');
   });
 
   it('returns Gemini response text when Gemini succeeds', async () => {

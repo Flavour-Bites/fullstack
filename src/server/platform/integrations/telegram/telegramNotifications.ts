@@ -1,14 +1,22 @@
 import { sendMessage, type InlineKeyboard } from '@server/platform/integrations/telegram/telegramClient.js';
 import { getPrisma } from '@server/platform/config/prisma.js';
+import { env } from '@server/platform/config/env.js';
 import type { CustomCakeRequest, User } from '@prisma/client';
 import { escapeHtml, formatDate } from '../../../bot/botHelpers';
 
 import { STATUS_EMOJI, STATUS_LABEL } from '../../../../shared/constants/orderStatus';
 import { BUSINESS_INFO } from '../../../../shared/constants/business';
+import { calculateDeposit } from '../../../../shared/constants/payment';
 
 const etb = (n: number) => `${n.toLocaleString()} ETB`;
 
 export async function getStaffChatIds(): Promise<string[]> {
+  const ids = new Set<string>();
+
+  if (env.TELEGRAM_STAFF_CHAT_ID && env.TELEGRAM_STAFF_CHAT_ID.trim()) {
+    ids.add(env.TELEGRAM_STAFF_CHAT_ID.trim());
+  }
+
   try {
     const prisma = getPrisma();
     const staff = await prisma.user.findMany({
@@ -20,10 +28,16 @@ export async function getStaffChatIds(): Promise<string[]> {
       },
       select: { telegramId: true },
     });
-    return staff.map((u) => u.telegramId);
-  } catch {
-    return [];
+    for (const u of staff) {
+      if (u.telegramId?.trim()) {
+        ids.add(u.telegramId.trim());
+      }
+    }
+  } catch (err) {
+    console.warn('[TelegramNotifications] Failed to query staff users from DB:', err);
   }
+
+  return Array.from(ids);
 }
 
 function getOrderPrice(order: { price?: number | null; finalPrice?: number | null }) {
@@ -94,17 +108,21 @@ export async function notifyCustomerStatusChange(orderId: string): Promise<void>
 
     case 'Priced': {
       const price = getOrderPrice(order);
-      const deposit = Math.round((price || 0) * 0.5);
+      const deposit = calculateDeposit(price);
       message = [
         `${emoji} <b>Your price quote is ready!</b>`,
         '',
         `Hi ${escapeHtml(order.contactName)}! Yodit has quoted a price for your custom <b>${escapeHtml(order.eventType)}</b> cake:`,
         '',
         `💰 <b>Total Price:</b> ${etb(price)}`,
-        `💵 <b>50% Deposit to Confirm:</b> ${etb(deposit)}`,
+        `💵 <b>40% Deposit to Confirm:</b> ${etb(deposit)}`,
         order.bakerNote ? `\n📝 <i>Note from Yodit: ${escapeHtml(order.bakerNote)}</i>` : '',
         '',
-        `Please accept the quote or request a revision below. Your date (${formatDate(order.eventDate)}) is held for 48 hours.`,
+        `💳 <b>Payment Methods (40% Deposit):</b>`,
+        `• <b>Telebirr:</b> <code>0952047442</code> (Flavour Bites / Yodit Ashenafi)`,
+        `• <b>CBE:</b> <code>1000624893751</code> (Yodit Ashenafi)`,
+        '',
+        `Please accept the quote below to confirm. Your date (${formatDate(order.eventDate)}) is held for 48 hours.`,
       ]
         .filter(Boolean)
         .join('\n');
@@ -117,17 +135,25 @@ export async function notifyCustomerStatusChange(orderId: string): Promise<void>
       break;
     }
 
-    case 'Confirmed':
+    case 'Confirmed': {
+      const price = getOrderPrice(order);
+      const deposit = calculateDeposit(price);
       message = [
-        `${emoji} <b>Order confirmed! You're all set.</b>`,
+        `${emoji} <b>Order confirmed! Deposit required to schedule baking.</b>`,
         '',
-        `Wonderful! Your <b>${order.eventType}</b> cake is officially booked.`,
+        `Wonderful! Your <b>${escapeHtml(order.eventType)}</b> cake price is confirmed.`,
+        price > 0 ? `💵 <b>40% Deposit Due:</b> ${etb(deposit)}` : '',
+        price > 0 ? `• <b>Telebirr:</b> <code>0952047442</code> (Flavour Bites / Yodit Ashenafi)` : '',
+        price > 0 ? `• <b>CBE:</b> <code>1000624893751</code> (Yodit Ashenafi)` : '',
         '',
-        `<b>Event date:</b> ${order.eventDate}`,
+        `<b>Event date:</b> ${escapeHtml(order.eventDate)}`,
         '',
-        "We'll keep you updated as your cake progresses. Feel free to message this bot anytime to check your order.",
-      ].join('\n');
+        'Please submit your payment reference on the website ("My Orders") once paid so Yodit can verify your deposit and start baking.',
+      ]
+        .filter(Boolean)
+        .join('\n');
       break;
+    }
 
     case 'InProgress':
       message = [
@@ -218,7 +244,7 @@ export async function notifyStaffRevisionRequested(
 }
 
 export async function notifyStaffPriceConfirmed(
-  order: CustomCakeRequest & { user?: User | null },
+  order: CustomCakeRequest & { user?: Partial<User> | null },
 ): Promise<void> {
   const text = [
     `✅ <b>Price Confirmed!</b>`,
@@ -232,10 +258,57 @@ export async function notifyStaffPriceConfirmed(
   ].join('\n');
 
   const buttons: InlineKeyboard = [
+    [{ text: '💵 Confirm 40% Deposit', callback_data: `deposit_confirm:${order.id}` }],
     [{ text: '🔥 Mark In Progress', callback_data: `status:${order.id}:InProgress` }],
     [{ text: '❌ Cancel Order', callback_data: `cancel_prompt:${order.id}` }],
   ];
 
   const staffIds = await getStaffChatIds();
   await Promise.allSettled(staffIds.map((id) => sendMessage(id, text, buttons)));
+}
+
+export async function notifyStaffDepositSubmitted(
+  order: CustomCakeRequest & { user?: Partial<User> | null },
+): Promise<void> {
+  const price = getOrderPrice(order);
+  const deposit = calculateDeposit(price);
+  const method = (order.depositPaymentMethod || 'N/A').toUpperCase();
+  const ref = order.depositReference || 'N/A';
+
+  const text = [
+    `💸 <b>Deposit Payment Proof Submitted!</b>`,
+    '',
+    `<b>Customer:</b> ${escapeHtml(order.contactName)}`,
+    `<b>Order ID:</b> <code>${escapeHtml(order.id)}</code>`,
+    `<b>Method:</b> ${escapeHtml(method)}`,
+    `<b>Reference:</b> <code>${escapeHtml(ref)}</code>`,
+    `<b>Expected 40% Deposit:</b> ${etb(deposit)} (Total: ${etb(price)})`,
+    '',
+    'Please verify receipt in your Telebirr/CBE account and confirm below.',
+  ].join('\n');
+
+  const buttons: InlineKeyboard = [
+    [{ text: '💵 Confirm 40% Deposit Received', callback_data: `deposit_confirm:${order.id}` }],
+    [{ text: '❌ Cancel Order', callback_data: `cancel_prompt:${order.id}` }],
+  ];
+
+  const staffIds = await getStaffChatIds();
+  await Promise.allSettled(staffIds.map((id) => sendMessage(id, text, buttons)));
+}
+
+export async function notifyCustomerDepositConfirmed(
+  order: CustomCakeRequest & { user?: Partial<User> | null },
+): Promise<void> {
+  if (!order.user?.telegramId || !order.user?.notifyViaTelegram) return;
+
+  const text = [
+    `✅ <b>40% Deposit Verified!</b>`,
+    '',
+    `Hi ${escapeHtml(order.contactName)}! Yodit has verified your deposit of <b>${etb(order.depositAmount)}</b> for order <code>${escapeHtml(order.id)}</code>.`,
+    `<b>Remaining Balance (due at pickup):</b> ${etb(order.remainingBalance)}`,
+    '',
+    `Your baking slot for <b>${formatDate(order.eventDate)}</b> is officially locked in! 🎂`,
+  ].join('\n');
+
+  await sendMessage(order.user.telegramId, text);
 }

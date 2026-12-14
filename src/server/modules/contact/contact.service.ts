@@ -24,8 +24,13 @@ export const contactService = {
     ].join('\n');
 
     const staffIds = await getStaffChatIds();
-    await Promise.allSettled(staffIds.map((id) => sendMessage(id, text)));
+    if (staffIds.length === 0) {
+      return { delivered: false };
+    }
 
-    return { delivered: staffIds.length > 0 };
+    const results = await Promise.allSettled(staffIds.map((id) => sendMessage(id, text)));
+    const delivered = results.some((r) => r.status === 'fulfilled' && r.value === true);
+
+    return { delivered };
   },
 };
