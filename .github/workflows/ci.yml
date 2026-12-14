@@ -54,6 +54,59 @@ jobs:
       - run: npx prisma generate
       - run: npm test
 
+  database:
+    name: Database Migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: flavour
+          POSTGRES_PASSWORD: flavour
+          POSTGRES_DB: flavour_bites_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flavour -d flavour_bites_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      postgres_baseline:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: flavour
+          POSTGRES_PASSWORD: flavour
+          POSTGRES_DB: flavour_bites_baseline
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U flavour -d flavour_bites_baseline"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://flavour:flavour@localhost:5432/flavour_bites_test?schema=public
+      BASELINE_DATABASE_URL: postgresql://flavour:flavour@localhost:5433/flavour_bites_baseline?schema=public
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npx prisma migrate status
+      - run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: Verify existing db-push baseline path
+        run: |
+          DATABASE_URL="$BASELINE_DATABASE_URL" npx prisma db push --skip-generate
+          DATABASE_URL="$BASELINE_DATABASE_URL" npm run db:baseline -- --confirm
+          DATABASE_URL="$BASELINE_DATABASE_URL" npx prisma migrate status
+          DATABASE_URL="$BASELINE_DATABASE_URL" npx prisma migrate diff --from-url "$BASELINE_DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
   build:
     name: Build
     runs-on: ubuntu-latest

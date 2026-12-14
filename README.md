@@ -28,7 +28,7 @@
 | Bot | grammY (Telegram) |
 | AI | Google Gemini 2.0 Flash |
 | Media | Cloudinary (signed direct upload) |
-| Cache | Redis via node-redis (in-memory store only when `REDIS_URL` is unset) |
+| Cache | Redis via node-redis (required in production; in-memory store only when `REDIS_URL` is unset) |
 | Tests | Vitest + Testing Library + jsdom |
 
 ---
@@ -437,10 +437,17 @@ npx prisma generate
 # Create migration (after schema changes)
 npx prisma migrate dev --name descriptive_name
 
-# Deploy migrations (production/CI)
+# Deploy migrations (fresh DB, production, CI)
 npx prisma migrate deploy
 
-# Push schema without migration (dev only)
+# Verify migration history and pending migrations
+npx prisma migrate status
+
+# Baseline an existing db-push database after verifying no schema drift
+npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+npm run db:baseline -- --confirm
+
+# Push schema without migration (disposable local DBs only)
 npx prisma db push
 
 # Open Prisma Studio (GUI)
@@ -449,9 +456,13 @@ npx prisma studio
 # Seed database
 npm run db:seed
 
-# Reset database (dev only - destroys data)
+# Reset a disposable local database (destroys data)
 npx prisma migrate reset --force
 ```
+
+Never run `prisma db push` or `prisma migrate reset` against a database that
+contains real customer data. The Docker entrypoint applies migrations on startup
+and refuses to start the server if they fail.
 
 ---
 
@@ -515,14 +526,11 @@ cloudflared tunnel --url http://localhost:3000
 ## Running Tests
 
 ```bash
-# All tests (357)
+# All tests
 npm test
 
-# Client only (108 tests)
+# Client only
 npm run test:client
-
-# Server only (208 tests)
-npm run test:server
 
 # Watch mode
 npm run test:watch
@@ -547,10 +555,10 @@ npm test -- --coverage
 | `npm run preview:build` | Build for preview (production-shaped) |
 | `npm run preview:start` | Run preview build |
 | `npm run preview:dev` | Preview with tsx |
-| `npm test` | All tests (357) |
+| `npm test` | All tests |
 | `npm run test:client` | Client tests only |
-| `npm run test:server` | Server tests only |
 | `npm run lint` | TypeScript type check |
+| `npm run db:baseline` | Record the baseline on a verified existing DB |
 | `npm run db:seed` | Seed database |
 | `npm run clean` | Remove dist/ |
 
@@ -626,8 +634,18 @@ kill -9 <PID>
 
 ### Prisma Migration Issues
 
+Do not reset a database that contains real data. Read the failed migration and
+restore from backup if needed.
+
 ```bash
-# If migration fails on fresh DB:
+# Check migration history
+npx prisma migrate status
+
+# Existing db-push database (P3005): verify no schema drift, then baseline
+npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+npm run db:baseline -- --confirm
+
+# Fresh/disposable local database only
 npx prisma migrate reset --force
 npx prisma migrate deploy
 ```
@@ -661,12 +679,15 @@ docker compose -f docker-compose.dev.yml logs redis
 ## Production Deployment Checklist
 
 - [ ] `npm run lint` passes
-- [ ] `npm test` passes (357 tests)
+- [ ] `npm test` passes
 - [ ] `npm run build` succeeds
-- [ ] `npx prisma migrate deploy` on fresh DB
-- [ ] `npm run db:seed` works
+- [ ] Database backup/PITR confirmed before migrating
+- [ ] `npx prisma migrate deploy` succeeds on a fresh DB
+- [ ] `npx prisma migrate status` reports no pending migrations
+- [ ] Existing db-push database baselined only after a zero-diff check
+- [ ] `FRONTEND_URL` and `REDIS_URL` set in Render
 - [ ] Environment variables set in hosting platform
-- [ ] Telegram webhook registered with production URL
+- [ ] Telegram OIDC callback and webhook registered with production URLs
 - [ ] Cloudinary upload preset configured
 - [ ] SSL/TLS certificates valid
 - [ ] CSP headers include all external domains

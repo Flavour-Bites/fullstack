@@ -5,7 +5,7 @@ CREATE SCHEMA IF NOT EXISTS "public";
 CREATE TYPE "Role" AS ENUM ('customer', 'staff', 'admin');
 
 -- CreateEnum
-CREATE TYPE "OrderStatus" AS ENUM ('Received', 'Designing', 'Quoted', 'Confirmed', 'InProgress', 'Ready', 'Completed', 'Cancelled');
+CREATE TYPE "OrderStatus" AS ENUM ('Received', 'Designing', 'Priced', 'Confirmed', 'InProgress', 'Ready', 'Completed', 'Cancelled');
 
 -- CreateEnum
 CREATE TYPE "PaymentStatus" AS ENUM ('unpaid', 'partial', 'paid');
@@ -41,9 +41,7 @@ CREATE TABLE "CustomCakeRequest" (
     "contactPhone" TEXT NOT NULL,
     "eventType" TEXT NOT NULL,
     "guestCount" INTEGER NOT NULL,
-    "deliveryOption" TEXT NOT NULL,
-    "deliveryAddress" TEXT,
-    "deliveryDate" TIMESTAMP(3) NOT NULL,
+    "eventDate" TIMESTAMP(3) NOT NULL,
     "designStyle" TEXT NOT NULL,
     "flavor" TEXT NOT NULL,
     "tierCount" INTEGER NOT NULL,
@@ -54,11 +52,13 @@ CREATE TABLE "CustomCakeRequest" (
     "referenceImageBytes" INTEGER,
     "legacyContact" JSONB,
     "requestDate" TEXT NOT NULL,
-    "quotedPrice" INTEGER,
+    "price" INTEGER,
     "finalPrice" INTEGER,
     "priceConfirmedAt" TIMESTAMP(3),
     "depositAmount" INTEGER NOT NULL DEFAULT 0,
     "depositPaidAt" TIMESTAMP(3),
+    "depositPaymentMethod" TEXT,
+    "depositReference" TEXT,
     "remainingBalance" INTEGER NOT NULL DEFAULT 0,
     "paymentStatus" "PaymentStatus" NOT NULL DEFAULT 'unpaid',
     "status" "OrderStatus" NOT NULL DEFAULT 'Received',
@@ -72,7 +72,7 @@ CREATE TABLE "CustomCakeRequest" (
 );
 
 -- CreateTable
-CREATE TABLE "CakeGalleryItem" (
+CREATE TABLE "Product" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT NOT NULL,
@@ -83,10 +83,11 @@ CREATE TABLE "CakeGalleryItem" (
     "imagePublicId" TEXT,
     "servingCount" TEXT NOT NULL,
     "tags" TEXT[],
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "CakeGalleryItem_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "Product_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -117,6 +118,7 @@ CREATE TABLE "Review" (
     "productId" TEXT,
     "date" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "Review_pkey" PRIMARY KEY ("id")
 );
@@ -147,6 +149,24 @@ CREATE TABLE "OrderStatusEvent" (
     CONSTRAINT "OrderStatusEvent_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "BusinessAvailabilityPolicy" (
+    "id" TEXT NOT NULL,
+    "isEnabled" BOOLEAN NOT NULL DEFAULT true,
+    "timezone" TEXT NOT NULL DEFAULT 'Africa/Addis_Ababa',
+    "minimumLeadTimeHours" INTEGER NOT NULL DEFAULT 48,
+    "mondayEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "tuesdayEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "wednesdayEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "thursdayEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "fridayEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "saturdayEnabled" BOOLEAN NOT NULL DEFAULT true,
+    "sundayEnabled" BOOLEAN NOT NULL DEFAULT true,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "BusinessAvailabilityPolicy_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "User_telegramId_key" ON "User"("telegramId");
 
@@ -157,10 +177,19 @@ CREATE INDEX "CustomCakeRequest_userId_deletedAt_idx" ON "CustomCakeRequest"("us
 CREATE INDEX "CustomCakeRequest_status_deletedAt_idx" ON "CustomCakeRequest"("status", "deletedAt");
 
 -- CreateIndex
+CREATE INDEX "Product_isActive_idx" ON "Product"("isActive");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Category_slug_key" ON "Category"("slug");
 
 -- CreateIndex
 CREATE INDEX "Category_isActive_sortOrder_idx" ON "Category"("isActive", "sortOrder");
+
+-- CreateIndex
+CREATE INDEX "Review_productId_idx" ON "Review"("productId");
+
+-- CreateIndex
+CREATE INDEX "Review_userId_idx" ON "Review"("userId");
 
 -- CreateIndex
 CREATE INDEX "RecoveryRequest_oldTelegramId_newTelegramId_status_idx" ON "RecoveryRequest"("oldTelegramId", "newTelegramId", "status");
@@ -175,10 +204,13 @@ CREATE INDEX "OrderStatusEvent_changedById_idx" ON "OrderStatusEvent"("changedBy
 ALTER TABLE "CustomCakeRequest" ADD CONSTRAINT "CustomCakeRequest_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "CakeGalleryItem" ADD CONSTRAINT "CakeGalleryItem_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Product" ADD CONSTRAINT "Product_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Review" ADD CONSTRAINT "Review_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Review" ADD CONSTRAINT "Review_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "OrderStatusEvent" ADD CONSTRAINT "OrderStatusEvent_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "CustomCakeRequest"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
