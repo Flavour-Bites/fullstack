@@ -27,6 +27,19 @@ jobs:
       - run: npx prisma generate
       - run: npm run lint
 
+  audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
   test:
     name: Tests
     runs-on: ubuntu-latest
