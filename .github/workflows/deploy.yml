@@ -77,11 +77,18 @@ jobs:
     runs-on: ubuntu-latest
     environment: dev
     steps:
-      - name: Deploy notification
+      - name: Trigger Render dev deploy hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL_DEV }}
         run: |
           echo "Dev image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:dev"
           echo "SHA: ${{ github.sha }}"
-          # Add your actual deploy step here (SSH, cloud SDK, etc.)
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Triggered Render dev deploy hook."
+          else
+            echo "RENDER_DEPLOY_HOOK_URL_DEV not set; relying on platform auto-deploy."
+          fi
 
   deploy-prod:
     name: Deploy to Production
@@ -90,8 +97,15 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - name: Deploy notification
+      - name: Trigger Render production deploy hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL_PROD }}
         run: |
           echo "Production image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:main"
           echo "SHA: ${{ github.sha }}"
-          # Add your actual deploy step here (SSH, cloud SDK, etc.)
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Triggered Render production deploy hook."
+          else
+            echo "RENDER_DEPLOY_HOOK_URL_PROD not set; relying on platform auto-deploy."
+          fi
