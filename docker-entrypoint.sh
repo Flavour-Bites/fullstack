@@ -1,21 +1,24 @@
 #!/bin/sh
 set -e
 
-echo "[entrypoint] Running prisma migrate deploy..."
-MIGRATE_OUTPUT=$(npx prisma migrate deploy 2>&1) && MIGRATE_EXIT=0 || MIGRATE_EXIT=$?
+echo "[entrypoint] Applying database migrations..."
+if ! MIGRATE_OUTPUT=$(npx prisma migrate deploy 2>&1); then
+  echo "$MIGRATE_OUTPUT"
+  cat >&2 <<'EOF'
+[entrypoint] Database migrations failed. The server will not start.
 
-if [ $MIGRATE_EXIT -ne 0 ]; then
-  if echo "$MIGRATE_OUTPUT" | grep -q "P3005"; then
-    echo "[entrypoint] Database not baselined. Baselining existing migrations..."
-    npx prisma migrate resolve --applied "202606230001_telegram_first_order_foundation"
-    npx prisma migrate resolve --applied "202607130001_add_user_soft_delete"
-    echo "[entrypoint] Baseline done. Running migrate deploy again..."
-    npx prisma migrate deploy
-  else
-    echo "$MIGRATE_OUTPUT"
-    exit 1
-  fi
+If this database was created with `prisma db push`, verify that its schema
+matches the current Prisma schema and record the baseline explicitly:
+
+  npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+  npm run db:baseline -- --confirm
+
+If the diff is not empty, reconcile the drift before baselining. Never reset a
+database that contains real customer data.
+EOF
+  exit 1
 fi
 
+printf '%s\n' "$MIGRATE_OUTPUT"
 echo "[entrypoint] Starting server..."
 exec node dist/server.cjs
