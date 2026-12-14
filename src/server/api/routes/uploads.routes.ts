@@ -1,4 +1,4 @@
-import { Router, raw } from 'express';
+import { Router } from 'express';
 import { uploadsController } from '../controllers/uploads.controller';
 import { requireAuth } from '../../platform/middleware/requireAuth';
 import { requireRole } from '../../platform/middleware/requireRole';
@@ -8,7 +8,7 @@ import { imageUploadSchema, imageDeleteSchema } from '../../modules/uploads/uplo
 
 const router = Router();
 
-router.post('/image', apiLimiter, requireAuth, raw({ type: 'application/json', limit: '12mb' }), validate(imageUploadSchema), uploadsController.uploadImage);
+router.post('/image', apiLimiter, requireAuth, validate(imageUploadSchema), uploadsController.uploadImage);
 router.delete('/image', apiLimiter, requireAuth, requireRole('admin', 'staff'), validate(imageDeleteSchema), uploadsController.deleteImage);
 
 export default router;

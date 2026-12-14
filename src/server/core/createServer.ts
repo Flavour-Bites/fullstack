@@ -67,6 +67,7 @@ export async function createApp() {
 
   app.use(securityConfig);
   app.use(corsConfig);
+  app.use('/api/uploads/image', express.json({ limit: '15mb' }));
   app.use(express.json({ limit: '1mb' }));
 
   // Morgan request logging — skip Vite dev-server requests to avoid log spam
