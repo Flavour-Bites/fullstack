@@ -27,7 +27,7 @@ Client (Browser) ──► Express API ──► Prisma ──► PostgreSQL (Ne
 | Bot | grammY (Telegram), raw fetch API |
 | AI | Google Gemini 2.0 Flash |
 | Media | Cloudinary |
-| Cache | Redis (with in-memory fallback) |
+| Cache | Redis via node-redis (in-memory store only when `REDIS_URL` is unset) |
 | i18n | Custom (English / Amharic) |
 
 ## Project Structure
