@@ -16,30 +16,42 @@ async function main() {
     process.exit(1);
   }
 
-  // Seed Admin User
-  const adminTelegramId = '1569314883';
-  const adminUser = await prisma.user.upsert({
-    where: { telegramId: adminTelegramId },
-    update: {
-      name: 'Abel Mekonen',
-      telegramUsername: 'boosted_bella2247',
-      telegramPhone: '+251911372523',
-      role: 'admin',
-      notifyViaTelegram: true,
-      language: 'en',
-    },
-    create: {
-      id: makeId('usr'),
-      name: 'Abel Mekonen',
-      telegramId: adminTelegramId,
-      telegramUsername: 'boosted_bella2247',
-      telegramPhone: '+251911372523',
-      role: 'admin',
-      notifyViaTelegram: true,
-      language: 'en',
-    },
-  });
-  console.log(`Upserted admin user: ${adminUser.id} (${adminUser.name})`);
+  // Seed Admin User (env-driven)
+  const adminTelegramId = process.env.ADMIN_TELEGRAM_ID?.trim();
+  if (!adminTelegramId) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('ERROR: ADMIN_TELEGRAM_ID environment variable is required to seed an admin user in production.');
+      process.exit(1);
+    }
+    console.warn('Skipping admin user seed: ADMIN_TELEGRAM_ID is not set.');
+  } else {
+    const adminName = process.env.ADMIN_NAME?.trim() || 'Admin';
+    const adminUsername = process.env.ADMIN_TELEGRAM_USERNAME?.trim() || null;
+    const adminPhone = process.env.ADMIN_TELEGRAM_PHONE?.trim() || null;
+
+    const adminUser = await prisma.user.upsert({
+      where: { telegramId: adminTelegramId },
+      update: {
+        name: adminName,
+        telegramUsername: adminUsername,
+        telegramPhone: adminPhone,
+        role: 'admin',
+        notifyViaTelegram: true,
+        language: 'en',
+      },
+      create: {
+        id: makeId('usr'),
+        name: adminName,
+        telegramId: adminTelegramId,
+        telegramUsername: adminUsername,
+        telegramPhone: adminPhone,
+        role: 'admin',
+        notifyViaTelegram: true,
+        language: 'en',
+      },
+    });
+    console.log(`Upserted admin user: ${adminUser.id} (${adminUser.name})`);
+  }
 
   const categoryMap = new Map(CATEGORY_SEEDS.map((category) => [category.slug, category.id]));
 
