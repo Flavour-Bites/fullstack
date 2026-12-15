@@ -79,7 +79,7 @@ export default function GalleryCard({ cake, index, selectedTags, onSelect, onTag
                   className={`px-2 py-0.5 text-[9px] uppercase tracking-wider rounded-sm font-mono transition-all border ${
                     isSelected
                       ? 'bg-lux-gold border-lux-gold text-stone-950 font-semibold'
-                      : 'bg-white/80 dark:bg-stone-900/60 border-stone-300 dark:border-stone-750 text-stone-700 dark:text-stone-300 hover:border-lux-gold hover:text-stone-900 dark:hover:text-stone-100 hover:scale-102 cursor-pointer'
+                      : 'bg-stone-100/80 dark:bg-stone-800/50 border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-400 hover:border-lux-gold/60 hover:text-stone-900 dark:hover:text-lux-gold cursor-pointer'
                   }`}
                 >
                   {tag}
