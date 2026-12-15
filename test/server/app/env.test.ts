@@ -12,6 +12,7 @@ describe('validateEnv', () => {
       JWT_SECRET: 'a'.repeat(64),
       TELEGRAM_BOT_TOKEN: '123456:ABC-DEF',
       APP_URL: 'https://flavourbites.com',
+      FRONTEND_URL: 'https://flavourbites.com',
       TELEGRAM_WEBHOOK_SECRET: 'super-secret-token-123',
       CLOUDINARY_URL: 'cloudinary://key:secret@cloud',
       TELEGRAM_OPENID_CONNECT_CLIENT_ID: 'test_client_id',
@@ -77,6 +78,18 @@ describe('validateEnv', () => {
     process.env.ALLOW_LOOPBACK_APP_URL = 'true';
     expect(() => validateEnv()).toThrow('In production, APP_URL must be a real URL');
     delete process.env.ALLOW_LOOPBACK_APP_URL;
+  });
+
+  it('throws when FRONTEND_URL is missing in production', () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.FRONTEND_URL;
+    expect(() => validateEnv()).toThrow('FRONTEND_URL is required in production');
+  });
+
+  it('allows a missing FRONTEND_URL outside production', () => {
+    process.env.NODE_ENV = 'development';
+    delete process.env.FRONTEND_URL;
+    expect(() => validateEnv()).not.toThrow();
   });
 
   it('throws when APP_URL is not a URL', () => {
@@ -204,6 +217,7 @@ describe('getEnv and env singleton', () => {
       JWT_SECRET: 'test-jwt-secret-key-12345678901234567890',
       TELEGRAM_BOT_TOKEN: '123456:ABC-DEF',
       APP_URL: 'http://localhost:3000',
+      FRONTEND_URL: 'http://localhost:3000',
       TELEGRAM_WEBHOOK_SECRET: 'super-secret-token-123',
       TELEGRAM_OPENID_CONNECT_CLIENT_ID: 'test_client_id',
       TELEGRAM_OPENID_CONNECT_CLIENT_SECRET: 'test_client_secret',
