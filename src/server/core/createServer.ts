@@ -14,6 +14,7 @@ import {
   env,
 } from '../platform/config/index';
 import { errorHandler } from '../platform/middleware/errorHandler';
+import { jsonBodyParser } from '../platform/middleware/jsonBodyParser';
 import { verifyTelegramWebhookSecret } from '../platform/integrations/telegram/telegramWebhook';
 import { fetchWithTimeout } from '../../shared/utils/fetchWithTimeout';
 import apiRoutes from '../api/routes';
@@ -67,8 +68,7 @@ export async function createApp() {
 
   app.use(securityConfig);
   app.use(corsConfig);
-  app.use('/api/uploads/image', express.json({ limit: '15mb' }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(jsonBodyParser);
 
   // Morgan request logging — skip Vite dev-server requests to avoid log spam
   if (env.isDev) {
