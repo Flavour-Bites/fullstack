@@ -25,6 +25,7 @@ const AuthView = lazy(() =>
 const NotFoundView = lazy(() => import('../components/NotFoundView'));
 const SearchModal = lazy(() => import('../features/search/components/SearchModal'));
 const HelpView = lazy(() => import('../features/core/components/HelpView'));
+const LegalView = lazy(() => import('../features/core/components/LegalView'));
 
 import CustomerLayout from '../components/CustomerLayout';
 import AdminLayout from '../components/AdminLayout';
@@ -108,6 +109,9 @@ export default function App() {
               <Route path="/about" element={<AnimatedPage><AboutView /></AnimatedPage>} />
               <Route path="/testimonials" element={<AnimatedPage><TestimonialsView /></AnimatedPage>} />
               <Route path="/help" element={<AnimatedPage><HelpView /></AnimatedPage>} />
+              <Route path="/privacy" element={<AnimatedPage><LegalView type="privacy" /></AnimatedPage>} />
+              <Route path="/terms" element={<AnimatedPage><LegalView type="terms" /></AnimatedPage>} />
+              <Route path="/refund" element={<AnimatedPage><LegalView type="refund" /></AnimatedPage>} />
               <Route path="/contact" element={<AnimatedPage><ContactView /></AnimatedPage>} />
               <Route path="/profile" element={<AnimatedPage><ProtectedRoute currentUser={currentUser}><ProfileView currentUser={currentUser!} onLogout={handleLogout} onUpdateUser={updateUser} /></ProtectedRoute></AnimatedPage>} />
               <Route path="/orders" element={<AnimatedPage><ProtectedRoute currentUser={currentUser}><MyOrdersView currentUser={currentUser!} /></ProtectedRoute></AnimatedPage>} />
