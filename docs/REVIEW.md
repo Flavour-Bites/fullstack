@@ -173,7 +173,7 @@ status: draft
 | Users | 🟢 | Good business rules (can't demote yourself/last admin/self-delete) | plain `Error` → 500 |
 | Categories | 🟢 | Auto slug generation | `as any` cast + **mass-assignment risk** |
 | Gallery API | 🟢 | Cloudinary delete wired on item delete | fallback to hardcoded Unsplash URL |
-| Uploads | 🟢 | Direct Cloudinary proxy, SHA-1 signed, 10MB limit | `raw` body instead of multipart |
+| Uploads | 🟢 | Direct Cloudinary proxy, SHA-1 signed, 10MB limit | JSON base64 body instead of multipart |
 | Reviews | 🟢 | Rating 1-5, defaults for event/role/date (Addis TZ) | delete missing → 500 (P2025); spread body |
 | Stats | 🟢 | 5 real aggregate queries via `Promise.all` | — |
 | Recovery | 🟢 | Real Telegram send to old ID; dup-request guard | — |
