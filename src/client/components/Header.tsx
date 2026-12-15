@@ -53,7 +53,7 @@ export default function Header({
                 : 'bg-stone-900 border-stone-800 text-lux-gold group-hover:border-lux-gold group-hover:shadow-[0_0_12px_rgba(202,168,110,0.35)] group-hover:scale-105'
             }`}>
               <img
-                src="/favicon_pink_f_1782078000588.jpg"
+                src="/favicon.png"
                 alt="Flavour Bites"
                 className="w-full h-full rounded-full object-cover transition-transform duration-300 group-hover:rotate-3"
               />

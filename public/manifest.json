@@ -9,9 +9,9 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/favicon_pink_f_1782078000588.jpg",
+      "src": "/favicon.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
@@ -21,15 +21,15 @@
       "name": "Order a Custom Cake",
       "short_name": "Order Cake",
       "description": "Start a new custom cake request",
-      "url": "/order",
-      "icons": [{ "src": "/favicon_pink_f_1782078000588.jpg", "sizes": "192x192" }]
+      "url": "/request",
+      "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
     },
     {
       "name": "View Gallery",
       "short_name": "Gallery",
       "description": "Browse our custom cake designs",
       "url": "/gallery",
-      "icons": [{ "src": "/favicon_pink_f_1782078000588.jpg", "sizes": "192x192" }]
+      "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
     }
   ],
   "screenshots": [

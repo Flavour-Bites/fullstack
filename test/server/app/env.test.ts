@@ -265,6 +265,7 @@ describe('getEnv and env singleton', () => {
     process.env.NODE_ENV = 'production';
     process.env.APP_URL = 'http://127.0.0.1:3000';
     process.env.RENDER_EXTERNAL_URL = 'https://flavour-bites-8k5k.onrender.com';
+    process.env.FRONTEND_URL = 'https://flavour-bites.vercel.app';
     process.env.DATABASE_URL = 'postgresql://user:pass@localhost:5432/db';
     process.env.JWT_SECRET = 'a'.repeat(64);
     process.env.TELEGRAM_BOT_TOKEN = '123456:ABC-DEF';

@@ -32,7 +32,7 @@ describe('Footer', () => {
   it('renders info cards', () => {
     renderWithRouter(<Footer />);
     expect(screen.getByText('Studio Location')).toBeInTheDocument();
-    expect(screen.getByText('Response Time')).toBeInTheDocument();
-    expect(screen.getByText('Within 24 hours')).toBeInTheDocument();
+    expect(screen.getByText('Order & Delivery')).toBeInTheDocument();
+    expect(screen.getByText('Replies within 24 hours via phone or Telegram.')).toBeInTheDocument();
   });
 });

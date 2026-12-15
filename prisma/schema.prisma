@@ -81,12 +81,14 @@ model CustomCakeRequest {
   price         Int?
   finalPrice          Int?
   priceConfirmedAt   DateTime?
-  depositAmount      Int           @default(0)
-  depositPaidAt      DateTime?
+  depositAmount        Int           @default(0)
+  depositPaidAt        DateTime?
   depositPaymentMethod String?
-  depositReference   String?
-  remainingBalance   Int           @default(0)
-  paymentStatus      PaymentStatus @default(unpaid)
+  depositReference     String?
+  depositStatus        DepositStatus @default(PENDING)
+  depositDeadline      DateTime?
+  remainingBalance     Int           @default(0)
+  paymentStatus        PaymentStatus @default(unpaid)
 
   status              OrderStatus @default(Received)
   bakerNote           String?
@@ -96,6 +98,7 @@ model CustomCakeRequest {
   updatedAt           DateTime    @updatedAt
   lastNotifiedStatus  OrderStatus?
   statusEvents        OrderStatusEvent[]
+  depositPayments     DepositPayment[]
 
   @@index([userId, deletedAt])
   @@index([status, deletedAt])
@@ -168,6 +171,33 @@ model RecoveryRequest {
   updatedAt     DateTime       @updatedAt
 
   @@index([oldTelegramId, newTelegramId, status])
+}
+
+enum DepositStatus {
+  PENDING
+  PROOF_SUBMITTED
+  UNDER_REVIEW
+  CONFIRMED
+  REJECTED
+  EXPIRED
+}
+
+model DepositPayment {
+  id                   String            @id
+  orderId              String
+  order                CustomCakeRequest @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method               String
+  transactionReference String
+  amount               Int
+  status               DepositStatus     @default(PROOF_SUBMITTED)
+  verifiedById         String?
+  verifiedAt           DateTime?
+  rejectionReason      String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@unique([method, transactionReference])
+  @@index([orderId, status])
 }
 
 model OrderStatusEvent {

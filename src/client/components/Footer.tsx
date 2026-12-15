@@ -22,7 +22,7 @@ export default function Footer() {
             <Link to="/" className="inline-flex items-center gap-3 group">
               <div className="w-11 h-11 rounded-sm bg-stone-900 flex items-center justify-center text-lux-gold border border-stone-800 transition-all duration-300 group-hover:border-lux-gold/60 group-hover:shadow-[0_0_14px_rgba(197,168,128,0.25)]">
                 <img 
-                  src="/favicon_pink_f_1782078000588.jpg" 
+                  src="/favicon.png" 
                   alt="Flavour Bites" 
                   className="w-full h-full rounded-full object-cover" 
                 />
@@ -161,40 +161,27 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* Response Time & Schedule Column */}
+            {/* Order & Delivery Schedule Column */}
             <div className="space-y-3.5">
               <h4 className="text-[11px] uppercase font-mono tracking-widest text-lux-gold font-bold">
-                Response Time
+                Order & Delivery
               </h4>
               <div className="space-y-3 text-xs">
-                {/* Response Commitment */}
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-lux-gold shrink-0" aria-hidden="true" />
-                    <span className="text-white font-medium text-sm leading-snug">
-                      Within 24 hours
-                    </span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-stone-300 font-medium">Orders accepted</span>
+                    <span className="text-stone-100 font-mono text-[11px]">Mon – Fri</span>
                   </div>
-                  <p className="text-stone-400 text-[11px] mt-1 pl-3.5 leading-relaxed">
-                    Direct reply via phone or Telegram
-                  </p>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-stone-300 font-medium">Delivery & pickup</span>
+                    <span className="text-stone-100 font-mono text-[11px]">Sat – Sun</span>
+                  </div>
                 </div>
 
-                {/* Structured Studio Schedule Timetable */}
-                <div className="pt-3 border-t border-stone-850/80 space-y-2">
-                  <p className="text-stone-300 text-[10px] uppercase font-mono tracking-widest font-semibold">
-                    Studio Schedule
+                <div className="pt-3 border-t border-stone-850/80">
+                  <p className="text-stone-300 text-[11px] leading-relaxed">
+                    Replies within 24 hours via phone or Telegram.
                   </p>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-stone-300 font-medium">Tue – Sun</span>
-                      <span className="text-stone-100 font-mono text-[11px]">9:00 AM – 6:00 PM</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-stone-400">Mondays</span>
-                      <span className="text-stone-400 text-[11px] italic">Studio Prep (Closed)</span>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>

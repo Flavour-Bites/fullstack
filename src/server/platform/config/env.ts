@@ -196,8 +196,11 @@ function validateAppUrl(appUrl: string, isPlatform: boolean): void {
   }
 }
 
-function validateFrontendUrl(rawFrontendUrl?: string): void {
+function validateFrontendUrl(rawFrontendUrl?: string, isProd = false): void {
   const frontendUrl = (rawFrontendUrl || '').replace(/^["']|["']$/g, '').trim();
+  if (isProd && !frontendUrl) {
+    throw new Error('FRONTEND_URL is required in production (e.g. https://your-app.vercel.app).');
+  }
   if (frontendUrl && !isValidHttpUrl(frontendUrl)) {
     throw new Error(`FRONTEND_URL must start with http:// or https://, got: "${frontendUrl}"`);
   }
@@ -261,7 +264,7 @@ export function validateEnv(): void {
 
   const appUrl = resolveAppUrl(process.env.APP_URL || '', isProd);
   validateAppUrl(appUrl, isPlatform);
-  validateFrontendUrl(process.env.FRONTEND_URL);
+  validateFrontendUrl(process.env.FRONTEND_URL, isProd);
   validateJwtSecret(process.env.JWT_SECRET || '');
   validateCloudinaryConfig(nodeEnv === 'development' || nodeEnv === 'test');
   validateRedisConfig(isProd);

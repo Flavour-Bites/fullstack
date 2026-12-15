@@ -60,7 +60,7 @@ export default function GalleryCard({ cake, index, selectedTags, onSelect, onTag
             {t('gallery.est')}: {cake.priceEstimate}
           </span>
         </div>
-        <p className="text-stone-500 dark:text-stone-400 text-xs font-light mt-2 line-clamp-2 leading-relaxed">
+        <p className="text-stone-500 dark:text-stone-300 text-xs font-light mt-2 line-clamp-2 leading-relaxed">
           {cake.description}
         </p>
 
@@ -79,7 +79,7 @@ export default function GalleryCard({ cake, index, selectedTags, onSelect, onTag
                   className={`px-2 py-0.5 text-[9px] uppercase tracking-wider rounded-sm font-mono transition-all border ${
                     isSelected
                       ? 'bg-lux-gold border-lux-gold text-stone-950 font-semibold'
-                      : 'bg-white/80 dark:bg-stone-900/60 border-stone-300 dark:border-stone-750 text-stone-700 dark:text-stone-300 hover:border-lux-gold hover:text-stone-900 dark:hover:text-stone-100 hover:scale-102 cursor-pointer'
+                      : 'bg-lux-cream/50 dark:bg-stone-900/60 border-lux-gold/15 text-stone-600 dark:text-stone-300 hover:border-lux-gold/60 hover:text-stone-900 dark:hover:text-lux-gold cursor-pointer'
                   }`}
                 >
                   {tag}
@@ -89,8 +89,8 @@ export default function GalleryCard({ cake, index, selectedTags, onSelect, onTag
           </div>
         )}
 
-        <div className="flex items-center gap-1 text-[10px] text-stone-400 dark:text-stone-500 uppercase tracking-widest mt-4">
-          <Info className="w-3.5 h-3.5 text-stone-300 dark:text-stone-600 animate-pulse" />
+        <div className="flex items-center gap-1 text-[10px] text-stone-400 dark:text-stone-400 uppercase tracking-widest mt-4">
+          <Info className="w-3.5 h-3.5 text-stone-300 dark:text-stone-500 animate-pulse" />
           <span>{cake.servingCount}</span>
         </div>
       </div>
