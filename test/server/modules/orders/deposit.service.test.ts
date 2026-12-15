@@ -14,6 +14,14 @@ vi.mock('@server/modules/orders/repositories/orders.repository.js', () => ({
   },
 }));
 
+vi.mock('@server/modules/orders/repositories/deposit.repository.js', () => ({
+  depositRepository: {
+    createPayment: vi.fn(() => Promise.resolve({ id: 'dep_1' })),
+    findLatestByOrderId: vi.fn(() => Promise.resolve(null)),
+    updatePayment: vi.fn(() => Promise.resolve({ id: 'dep_1' })),
+  },
+}));
+
 vi.mock('@server/modules/orders/repositories/order-status-events.repository.js', () => ({
   orderStatusEventsRepository: {
     create: vi.fn(() => Promise.resolve({ id: 'ose_1' })),
@@ -79,6 +87,7 @@ describe('deposit.service', () => {
         {
           depositPaymentMethod: 'telebirr',
           depositReference: 'TXN998877',
+          depositStatus: 'PROOF_SUBMITTED',
         },
       );
       expect(orderStatusEventsRepository.create).toHaveBeenCalledWith(
@@ -155,15 +164,16 @@ describe('deposit.service', () => {
       expect(notifyCustomerDepositConfirmed).toHaveBeenCalled();
     });
 
-    it('throws ConflictError if deposit is already confirmed', async () => {
+    it('is idempotent if deposit is already confirmed', async () => {
       vi.mocked(ordersRepository.findById).mockResolvedValue({
         ...baseOrder,
         paymentStatus: 'partial',
+        depositStatus: 'CONFIRMED',
       } as any);
 
-      await expect(
-        confirmDeposit('FB-100', { userId: 'usr_admin', source: 'admin_api' }),
-      ).rejects.toThrow('Deposit has already been confirmed');
+      const res = await confirmDeposit('FB-100', { userId: 'usr_admin', source: 'admin_api' });
+      expect(res.paymentStatus).toBe('partial');
+      expect(ordersRepository.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -10,6 +10,7 @@ import { confirmOrderPrice } from './services/confirm-order-price.service';
 import {
   submitDepositProof,
   confirmDeposit,
+  rejectDeposit,
   type SubmitDepositProofInput,
 } from './services/deposit.service';
 import type { OrderActor, OrderUpdateInput } from './orders.types';
@@ -77,6 +78,10 @@ export const ordersService = {
 
   confirmDeposit(orderId: string, actor: OrderActor) {
     return confirmDeposit(orderId, actor);
+  },
+
+  rejectDeposit(orderId: string, actor: OrderActor, reason: string) {
+    return rejectDeposit(orderId, actor, reason);
   },
 
   findActiveByUserId(userId: string, limit = 5) {
