@@ -197,8 +197,11 @@ npm run db:baseline -- --confirm
 The runtime image includes this script, so it can also be run from the Render
 shell. The script refuses to modify anything if the schema has drifted. Reconcile the
 drift manually and take a backup before retrying. If the diff is empty, the
-script records the baseline and applies any pending migrations without touching
-existing rows.
+script records every existing migration as applied because the live schema
+already contains their changes. Only migrations added afterward are applied by
+`prisma migrate deploy`. Review existing migrations for data-only backfills and
+run them manually if needed; baselining records migration history, not data
+changes.
 
 ## Deploy Checklist
 

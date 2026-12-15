@@ -5,11 +5,30 @@ import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
 const migrationsDirectory = join(process.cwd(), 'prisma', 'migrations');
-const baselineMigration = readdirSync(migrationsDirectory, { withFileTypes: true })
+const migrationNames = readdirSync(migrationsDirectory, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && /^\d{14}_/.test(entry.name))
   .map((entry) => entry.name)
-  .sort()[0];
+  .sort();
+const baselineMigration = migrationNames[0];
 const prismaCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+
+async function getAppliedMigrationNames(prisma) {
+  const [historyTable] = await prisma.$queryRaw`
+    SELECT to_regclass('public."_prisma_migrations"') IS NOT NULL AS "exists"
+  `;
+
+  if (!historyTable?.exists) {
+    return new Set();
+  }
+
+  const applied = await prisma.$queryRaw`
+    SELECT migration_name
+    FROM "_prisma_migrations"
+    WHERE finished_at IS NOT NULL
+  `;
+
+  return new Set(applied.map((migration) => migration.migration_name));
+}
 
 function fail(message) {
   console.error(`[db:baseline] ${message}`);
@@ -57,22 +76,12 @@ async function main() {
       return;
     }
 
-    const [historyTable] = await prisma.$queryRaw`
-      SELECT to_regclass('public."_prisma_migrations"') IS NOT NULL AS "exists"
-    `;
+    const appliedMigrations = await getAppliedMigrationNames(prisma);
 
-    if (historyTable?.exists) {
-      const applied = await prisma.$queryRaw`
-        SELECT migration_name
-        FROM "_prisma_migrations"
-        WHERE finished_at IS NOT NULL
-      `;
-
-      if (applied.some((migration) => migration.migration_name === baselineMigration)) {
-        console.log('[db:baseline] Baseline is already recorded. Applying pending migrations.');
-        runPrisma(['migrate', 'deploy']);
-        return;
-      }
+    if (appliedMigrations.has(baselineMigration)) {
+      console.log('[db:baseline] Baseline is already recorded. Applying pending migrations.');
+      runPrisma(['migrate', 'deploy']);
+      return;
     }
 
     console.log('[db:baseline] Verifying the existing schema matches prisma/schema.prisma...');
@@ -100,8 +109,17 @@ async function main() {
       );
     }
 
-    console.log(`[db:baseline] Schema matches. Recording ${baselineMigration} as applied...`);
-    runPrisma(['migrate', 'resolve', '--applied', baselineMigration]);
+    const unrecordedMigrations = migrationNames.filter(
+      (migration) => !appliedMigrations.has(migration),
+    );
+
+    console.log(
+      `[db:baseline] Schema matches. Recording ${unrecordedMigrations.length} migration(s) as applied...`,
+    );
+    for (const migration of unrecordedMigrations) {
+      console.log(`[db:baseline] Recording ${migration} as applied...`);
+      runPrisma(['migrate', 'resolve', '--applied', migration]);
+    }
     runPrisma(['migrate', 'deploy']);
   } finally {
     await prisma.$disconnect();
