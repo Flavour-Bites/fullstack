@@ -26,7 +26,7 @@ export function errorHandler(
       .json(errorResponse('Record not found.', 404, 'NOT_FOUND'));
   }
 
-  // Handle oversized request payloads from body-parser (e.g. limit: '1mb')
+  // Handle oversized request payloads from body-parser
   if (
     (err as any).type === 'entity.too.large' ||
     (err as any).status === 413 ||
@@ -34,7 +34,7 @@ export function errorHandler(
   ) {
     return res
       .status(413)
-      .json(errorResponse('Request payload is too large. Maximum size is 1MB.', 413, 'PAYLOAD_TOO_LARGE'));
+      .json(errorResponse('Request payload is too large.', 413, 'PAYLOAD_TOO_LARGE'));
   }
 
   // Handle malformed JSON request bodies

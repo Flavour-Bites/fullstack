@@ -4,6 +4,7 @@ import { t } from '@client/i18n/index';
 import { SkeletonGrid } from '../../../components/Skeleton';
 import { http } from '@client/lib/http';
 import type { ApiResponse } from '@/shared/api';
+import { IMAGE_UPLOAD_PATH, isAllowedImageMimeType, MAX_IMAGE_BYTES } from '@shared/constants';
 import type { Product, Category } from '@shared/types';
 
 interface AdminMenuProps {
@@ -46,8 +47,11 @@ export default function AdminMenu({ galleryItems, galleryLoading, categories, ha
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) return;
-    if (file.size > 10 * 1024 * 1024) {
+    if (!isAllowedImageMimeType(file.type)) {
+      alert('Please upload a JPG, PNG, WebP, or GIF image.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
       alert('Image must be smaller than 10 MB');
       return;
     }
@@ -71,7 +75,7 @@ export default function AdminMenu({ galleryItems, galleryLoading, categories, ha
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      const { data } = await http.post<ApiResponse<{ image: { url: string } }>>('/api/uploads/image', {
+      const { data } = await http.post<ApiResponse<{ image: { url: string } }>>(IMAGE_UPLOAD_PATH, {
         fileName: file.name,
         mimeType: file.type,
         size: file.size,
