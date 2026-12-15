@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { validateImageUpload, ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from '@server/platform/integrations/cloudinary/cloudinaryClient.js';
+import { validateImageUpload } from '@server/platform/integrations/cloudinary/cloudinaryClient.js';
+import { ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_BYTES } from '@shared/constants';
 
 describe('validateImageUpload', () => {
   const validInput = {
@@ -27,11 +28,11 @@ describe('validateImageUpload', () => {
     ).toThrow('Image must be smaller than 10 MB.');
   });
 
-  it('validates ALLOWED_IMAGE_TYPES', () => {
-    expect(ALLOWED_IMAGE_TYPES.has('image/jpeg')).toBe(true);
-    expect(ALLOWED_IMAGE_TYPES.has('image/png')).toBe(true);
-    expect(ALLOWED_IMAGE_TYPES.has('image/webp')).toBe(true);
-    expect(ALLOWED_IMAGE_TYPES.has('image/gif')).toBe(true);
-    expect(ALLOWED_IMAGE_TYPES.has('image/bmp')).toBe(false);
+  it('validates allowed image types', () => {
+    expect(ALLOWED_IMAGE_MIME_TYPES).toContain('image/jpeg');
+    expect(ALLOWED_IMAGE_MIME_TYPES).toContain('image/png');
+    expect(ALLOWED_IMAGE_MIME_TYPES).toContain('image/webp');
+    expect(ALLOWED_IMAGE_MIME_TYPES).toContain('image/gif');
+    expect(ALLOWED_IMAGE_MIME_TYPES).not.toContain('image/bmp');
   });
 });

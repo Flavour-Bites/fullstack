@@ -1,15 +1,7 @@
 import crypto from 'crypto';
+import { isAllowedImageMimeType, MAX_IMAGE_BYTES } from '@shared/constants';
 import { fetchWithTimeout } from '../../../../shared/utils/fetchWithTimeout';
 import { env } from '../../config/env';
-
-export const ALLOWED_IMAGE_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-]);
-
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export type ImageUploadInput = {
   fileName: string;
@@ -19,7 +11,7 @@ export type ImageUploadInput = {
 };
 
 export function validateImageUpload(input: ImageUploadInput) {
-  if (!ALLOWED_IMAGE_TYPES.has(input.mimeType)) {
+  if (!isAllowedImageMimeType(input.mimeType)) {
     throw new Error('Please upload a JPG, PNG, WEBP, or GIF image.');
   }
 

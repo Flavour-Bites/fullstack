@@ -1,7 +1,18 @@
 import { useState, useCallback } from 'react';
 import { http } from '@client/lib/http';
+import { IMAGE_UPLOAD_PATH, isAllowedImageMimeType, MAX_IMAGE_BYTES } from '@shared/constants';
 import { useToast } from '../../../components/Toast';
 import type { ApiResponse } from '@/shared/api';
+
+function getFileValidationError(file: File): string | null {
+  if (!isAllowedImageMimeType(file.type)) {
+    return 'Please upload a JPG, PNG, WebP, or GIF image.';
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return 'Image must be smaller than 10 MB.';
+  }
+  return null;
+}
 
 export interface UseFileUploadReturn {
   uploading: boolean;
@@ -25,6 +36,14 @@ export function useFileUpload(): UseFileUploadReturn {
 
   const uploadFile = useCallback(async (file: File) => {
     setUploadError(null);
+
+    const validationError = getFileValidationError(file);
+    if (validationError) {
+      setUploadError(validationError);
+      showToast('Upload Failed', `${validationError} You can still submit without an image.`, 'error');
+      return;
+    }
+
     setUploading(true);
     try {
       const reader = new FileReader();
@@ -33,7 +52,7 @@ export function useFileUpload(): UseFileUploadReturn {
         reader.onerror = () => reject(new Error('Failed to read file'));
         reader.readAsDataURL(file);
       });
-      const { data } = await http.post<ApiResponse<{ image: { url: string } }>>('/api/uploads/image', {
+      const { data } = await http.post<ApiResponse<{ image: { url: string } }>>(IMAGE_UPLOAD_PATH, {
         fileName: file.name,
         mimeType: file.type,
         size: file.size,

@@ -34,7 +34,7 @@ describe('errorHandler', () => {
 
     expect(res.statusCode).toBe(413);
     expect(res.jsonBody.code).toBe('PAYLOAD_TOO_LARGE');
-    expect(res.jsonBody.error).toContain('too large');
+    expect(res.jsonBody.error).toBe('Request payload is too large.');
   });
 
   it('returns 400 BAD_REQUEST for malformed JSON syntax errors', () => {
