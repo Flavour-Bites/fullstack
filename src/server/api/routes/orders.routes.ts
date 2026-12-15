@@ -14,6 +14,7 @@ router.patch('/:id', apiLimiter, requireAuth, requireRole('admin', 'staff'), val
 router.post('/:id/accept-price', apiLimiter, requireAuth, validate(acceptPriceSchema), ordersController.acceptPrice);
 router.post('/:id/deposit-proof', apiLimiter, requireAuth, validate(submitDepositProofSchema), ordersController.submitDepositProof);
 router.post('/:id/confirm-deposit', apiLimiter, requireAuth, requireRole('admin', 'staff'), ordersController.confirmDeposit);
+router.post('/:id/reject-deposit', apiLimiter, requireAuth, requireRole('admin', 'staff'), ordersController.rejectDeposit);
 router.delete('/:id', apiLimiter, requireAuth, ordersController.softDelete);
 router.post('/:id/restore', apiLimiter, requireAuth, requireRole('admin', 'staff'), ordersController.restore);
 router.get('/:id/timeline', apiLimiter, requireAuth, ordersController.timeline);

@@ -57,6 +57,19 @@ export const ordersController = {
     res.json({ success: true, request: updated });
   }),
 
+  rejectDeposit: asyncHandler(async (req: Request, res: Response) => {
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+    const updated = await ordersService.rejectDeposit(
+      req.params.id,
+      {
+        userId: req.user!.userId,
+        source: req.user!.role === 'admin' ? 'admin_api' : 'staff_api',
+      },
+      reason,
+    );
+    res.json({ success: true, request: updated });
+  }),
+
   softDelete: asyncHandler(async (req: Request, res: Response) => {
     const order = await ordersService.findById(req.params.id);
     if (!order || order.deletedAt) {

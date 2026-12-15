@@ -55,6 +55,7 @@ export async function confirmOrderPrice(
       data: {
         finalPrice,
         priceConfirmedAt: new Date(),
+        depositDeadline: new Date(Date.now() + 48 * 60 * 60 * 1000),
         remainingBalance: finalPrice - depositAmount,
       },
     });
