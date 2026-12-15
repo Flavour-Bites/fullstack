@@ -48,7 +48,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
     <div className="max-w-md mx-auto py-12 px-4 sm:px-6 font-sans">
       <div className="bg-white/95 dark:bg-stone-950/90 border border-stone-200/80 dark:border-stone-850 rounded-md p-8 relative shadow-sm">
         <div className="text-center space-y-2 mb-6">
-          <img src="/favicon_pink_f_1782078000588.jpg" alt="Flavour Bites" className="w-14 h-14 rounded-full object-cover mx-auto mb-3" />
+          <img src="/favicon.png" alt="Flavour Bites" className="w-14 h-14 rounded-full object-cover mx-auto mb-3" />
           <h2 className="text-2xl font-serif text-stone-900 dark:text-white font-bold tracking-tight">
             {title || t('auth.signInTitle')}
           </h2>
